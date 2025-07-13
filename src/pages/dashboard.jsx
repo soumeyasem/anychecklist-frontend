@@ -1,0 +1,770 @@
+/* eslint-disable no-unused-vars */
+import { useState, useEffect } from "react";
+import { Heart, Search, Plus, Share2, User ,X,} from "lucide-react";
+import Navbar from "./navbar";
+import Footer from "./footer";
+import { Link, useNavigate } from "react-router-dom";
+import { useAuth } from "../context/AuthContext";
+import { useParams } from "react-router-dom";
+export default function ChecklistDashboard() {
+  const { isAuthenticated, user, token } = useAuth();
+  const navigate = useNavigate();
+  const [checklists, setChecklists] = useState([]);
+  const [searchTerm, setSearchTerm] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+  const [searchResults, setSearchResults] = useState([]);
+  const [isSearching, setIsSearching] = useState(false);
+  const [favorites, setFavorites] = useState(new Set());
+  const [copied, setCopied] = useState(false);
+
+  // Share modal states
+  const [showShareModal, setShowShareModal] = useState(false);
+  const [shareUrl, setShareUrl] = useState("");
+  const [isGeneratingShareLink, setIsGeneratingShareLink] = useState(false);
+  const [currentSharingChecklist, setCurrentSharingChecklist] = useState(null);
+
+  // category 
+  const [categories, setCategories] = useState([]);
+const [selectedCategory, setSelectedCategory] = useState(null);
+const [isLoadingCategories, setIsLoadingCategories] = useState(false);
+  // Add these debug checks at the top of your ChecklistDashboard component
+  useEffect(() => {
+    console.log("=== Component Debug Info ===");
+    console.log("Window.fetch exists:", typeof window.fetch === "function");
+    console.log("Current URL:", window.location.href);
+    console.log("User agent:", navigator.userAgent);
+    console.log("Authentication state:", { isAuthenticated, user: user?.name });
+    console.log("Token length:", token ? token.length : "No token");
+
+    // Check if fetch is being overridden
+    if (window.fetch.toString().includes("native")) {
+      console.log("Using native fetch");
+    } else {
+      console.log("Fetch has been overridden:", window.fetch.toString());
+    }
+
+    // Check for common development tools
+    if (window.__REACT_DEVTOOLS_GLOBAL_HOOK__) {
+      console.log("React DevTools detected");
+    }
+
+    console.log("=== End Component Debug Info ===");
+  }, []);
+
+  useEffect(() => {
+  const fetchCategories = async () => {
+    try {
+      setIsLoadingCategories(true);
+      const response = await fetch('http://127.0.0.1:8000/api/v1/categories');
+      
+      if (!response.ok) {
+        throw new Error('Failed to fetch categories');
+      }
+
+      const data = await response.json();
+      setCategories(data.categories || []);
+    } catch (error) {
+      console.error('Error fetching categories:', error);
+    } finally {
+      setIsLoadingCategories(false);
+    }
+  };
+
+  fetchCategories();
+}, []);
+
+  const fetchChecklistsByCategory = async (categoryId) => {
+  try {
+    setLoading(true);
+    setError(null);
+    setSearchTerm(""); // Clear search term when selecting a category
+
+    const response = await fetch(
+      `http://127.0.0.1:8000/api/v1/categories/${categoryId}/checklists`
+    );
+
+    if (!response.ok) {
+      throw new Error('Failed to fetch checklists by category');
+    }
+
+    const data = await response.json();
+    setChecklists(data.checklists || []);
+    setSelectedCategory(categoryId);
+  } catch (error) {
+    console.error('Error fetching checklists by category:', error);
+    setError(error.message);
+  } finally {
+    setLoading(false);
+  }
+};
+  const clearCategoryFilter = () => {
+  setSelectedCategory(null);
+  fetchPublicChecklists();
+};
+
+  // Alternative handleFavorite using XMLHttpRequest as fallback
+  const handleFavoriteXHR = async (checklist) => {
+    console.log("Using XMLHttpRequest fallback");
+
+    if (!handleAuthAction("favorite")) return;
+
+    return new Promise((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open(
+        "POST",
+        `http://127.0.0.1:8000/api/v1/favorites/${checklist.id}`
+      );
+      xhr.setRequestHeader("Authorization", `Bearer ${token}`);
+      xhr.setRequestHeader("Content-Type", "application/json");
+
+      xhr.onload = function () {
+        console.log("XHR Response:", {
+          status: xhr.status,
+          statusText: xhr.statusText,
+          responseText: xhr.responseText,
+        });
+
+        if (xhr.status >= 200 && xhr.status < 300) {
+          try {
+            const data = JSON.parse(xhr.responseText);
+            console.log("XHR Success:", data);
+            setFavorites((prev) => new Set([...prev, checklist.id]));
+            resolve(data);
+          } catch (parseError) {
+            console.error("XHR Parse error:", parseError);
+            reject(parseError);
+          }
+        } else {
+          console.error("XHR Error:", xhr.responseText);
+          reject(new Error(`HTTP ${xhr.status}: ${xhr.statusText}`));
+        }
+      };
+
+      xhr.onerror = function () {
+        console.error("XHR Network error");
+        reject(new Error("Network error"));
+      };
+
+      xhr.send();
+    });
+  };
+
+  // Fetch public checklists on component mount
+  useEffect(() => {
+    fetchPublicChecklists();
+  }, []);
+
+  // Handle search when searchTerm changes
+  useEffect(() => {
+    if (searchTerm.trim()) {
+      handleSearch();
+    } else {
+      setSearchResults([]);
+      setIsSearching(false);
+    }
+  }, [searchTerm]);
+
+  const fetchPublicChecklists = async () => {
+    try {
+      setLoading(true);
+      setError(null);
+
+      const response = await fetch(
+        `http://127.0.0.1:8000/api/v1/checklists/public`
+      );
+
+      if (!response.ok) {
+        throw new Error("Failed to fetch checklists");
+      }
+
+      const data = await response.json();
+      setChecklists(data.checklists || []);
+    } catch (error) {
+      console.error("Error fetching checklists:", error);
+      setError(error.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleSearch = async () => {
+    if (!searchTerm.trim()) {
+      setSearchResults([]);
+      setIsSearching(false);
+      return;
+    }
+
+    try {
+      setIsSearching(true);
+
+      const headers = {};
+      if (isAuthenticated && token) {
+        headers["Authorization"] = `Bearer ${token}`;
+      }
+
+      const response = await fetch(
+        `http://127.0.0.1:8000/api/v1/checklists/search?search=${encodeURIComponent(
+          searchTerm
+        )}`,
+        { headers }
+      );
+
+      if (!response.ok) {
+        throw new Error("Search failed");
+      }
+
+      const data = await response.json();
+      setSearchResults(data.checklists || []);
+    } catch (error) {
+      console.error("Error searching checklists:", error);
+      setSearchResults([]);
+    } finally {
+      setIsSearching(false);
+    }
+  };
+
+  const handleAuthAction = (action) => {
+    if (!isAuthenticated) {
+      if (
+        window.confirm(
+          "Vous devez être connecté pour effectuer cette action. Voulez-vous vous inscrire maintenant ?"
+        )
+      ) {
+        navigate("/signup");
+      }
+      return false;
+    }
+    return true;
+  };
+
+  // Add this function to fetch initial favorite states
+  const fetchFavoriteStates = async () => {
+    if (!isAuthenticated) return;
+
+    try {
+      const response = await fetch("http://127.0.0.1:8000/api/v1/favorites", {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
+
+      if (response.ok) {
+        const data = await response.json();
+        // Access the favorites array from the response data
+        const favoriteIds = new Set(
+          data.favorites.map((fav) => fav.checklist_id)
+        );
+        setFavorites(favoriteIds);
+      }
+    } catch (error) {
+      console.error("Error fetching favorites:", error);
+    }
+  };
+
+  // Add this to your useEffect
+  useEffect(() => {
+    if (isAuthenticated) {
+      fetchFavoriteStates();
+    }
+  }, [isAuthenticated]);
+
+  const handleFavorite = async (checklist) => {
+    if (!handleAuthAction("favorite")) return;
+
+    // Check if already favorited
+    if (favorites.has(checklist.id)) {
+      console.log("Already favorited, attempting to remove...");
+      return handleRemoveFavorite(checklist);
+    }
+
+    try {
+      console.log("Adding to favorites:", checklist.id);
+
+      const response = await fetch(
+        `http://127.0.0.1:8000/api/v1/favorites/${checklist.id}`,
+        {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${token}`,
+            "Content-Type": "application/json",
+          },
+        }
+      );
+
+      const responseText = await response.text();
+      console.log("Response:", { status: response.status, text: responseText });
+
+      if (response.ok) {
+        const data = JSON.parse(responseText);
+        console.log("Added to favorites successfully:", data);
+        setFavorites((prev) => new Set([...prev, checklist.id]));
+
+        // Show success message
+        if (data.message) {
+          console.log(data.message);
+        }
+      } else {
+        const errorData = JSON.parse(responseText);
+        console.error("Failed to add to favorites:", errorData);
+
+        // Handle specific error cases
+        if (response.status === 403) {
+          if (errorData.error === "Invalid checklist") {
+            alert(
+              "This checklist cannot be added to favorites. It may be private or no longer available."
+            );
+          } else if (errorData.error === "Already favorited") {
+            // Update local state to reflect server state
+            setFavorites((prev) => new Set([...prev, checklist.id]));
+            console.log(
+              "Checklist was already favorited, updating local state"
+            );
+          } else {
+            alert(
+              "You don't have permission to add this checklist to favorites."
+            );
+          }
+        } else if (response.status === 401) {
+          alert("Please log in again to add favorites.");
+        } else if (response.status === 404) {
+          alert("This checklist is no longer available.");
+        } else {
+          alert(
+            `Failed to add to favorites: ${errorData.error || "Unknown error"}`
+          );
+        }
+      }
+    } catch (error) {
+      console.error("Network error:", error);
+      alert("Network error. Please check your connection and try again.");
+    }
+  };
+
+  // Add function to remove from favorites
+  const handleRemoveFavorite = async (checklist) => {
+    try {
+      console.log("Removing from favorites:", checklist.id);
+
+      const response = await fetch(
+        `http://127.0.0.1:8000/api/v1/favorites/${checklist.id}`,
+        {
+          method: "DELETE",
+          headers: {
+            Authorization: `Bearer ${token}`,
+            "Content-Type": "application/json",
+          },
+        }
+      );
+
+      if (response.ok) {
+        console.log("Removed from favorites successfully");
+        setFavorites((prev) => {
+          const newFavorites = new Set(prev);
+          newFavorites.delete(checklist.id);
+          return newFavorites;
+        });
+      } else {
+        const errorData = await response.json();
+        console.error("Failed to remove from favorites:", errorData);
+        alert("Failed to remove from favorites. Please try again.");
+      }
+    } catch (error) {
+      console.error("Error removing from favorites:", error);
+      alert("Network error. Please try again.");
+    }
+  };
+
+  // Alternative approach - try different API endpoint structure
+  const handleFavoriteAlternative = async (checklist) => {
+    if (!handleAuthAction("favorite")) return;
+
+    try {
+      console.log("Trying alternative API endpoint...");
+
+      // Try POST to /favorites with checklist_id in body
+      const response = await fetch(`http://127.0.0.1:8000/api/v1/favorites`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          checklist_id: checklist.id,
+        }),
+      });
+
+      const responseText = await response.text();
+      console.log("Alternative API response:", {
+        status: response.status,
+        text: responseText,
+      });
+
+      if (response.ok) {
+        const data = JSON.parse(responseText);
+        console.log("Added to favorites successfully:", data);
+        setFavorites((prev) => new Set([...prev, checklist.id]));
+      } else {
+        const errorData = JSON.parse(responseText);
+        console.error("Alternative API failed:", errorData);
+
+        // If this also fails, show specific error
+        alert(`Cannot add to favorites: ${errorData.error || "Unknown error"}`);
+      }
+    } catch (error) {
+      console.error("Alternative API error:", error);
+      alert("Network error. Please try again.");
+    }
+  };
+
+  // Updated handleShare function with modal
+  const handleShare = async (checklist) => {
+    if (!handleAuthAction("share")) return;
+
+    try {
+      console.log("Generating share link for checklist:", checklist.id);
+      setIsGeneratingShareLink(true);
+      setCurrentSharingChecklist(checklist);
+
+      const response = await fetch(
+        `http://127.0.0.1:8000/api/v1/checklists/${checklist.id}/share`,
+        {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${token}`,
+            "Content-Type": "application/json",
+          },
+        }
+      );
+
+      const responseData = await response.json();
+      console.log("Share response:", responseData);
+
+      if (response.ok) {
+        setShareUrl(responseData.url);
+        setShowShareModal(true);
+      } else {
+        console.error("Failed to generate share link:", responseData);
+
+        // Handle different error cases
+        if (response.status === 403) {
+          alert("You can only share your own checklists.");
+        } else if (response.status === 404) {
+          alert("Checklist not found.");
+        } else {
+          alert(
+            `Failed to generate share link: ${
+              responseData.error || "Unknown error"
+            }`
+          );
+        }
+      }
+    } catch (error) {
+      console.error("Error generating share link:", error);
+      alert("Network error. Please check your connection and try again.");
+    } finally {
+      setIsGeneratingShareLink(false);
+    }
+  };
+
+  // Copy share link to clipboard
+  const copyShareLink = () => {
+    navigator.clipboard.writeText(shareUrl);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+    // alert('Share link copied to clipboard!');
+  };
+
+  const handleNewChecklist = () => {
+    if (handleAuthAction("create")) {
+      navigate("/create-checklist");
+    }
+  };
+
+  const formatDate = (dateString) => {
+    if (!dateString) return "";
+    return new Date(dateString).toLocaleDateString();
+  };
+
+  const displayedChecklists = searchTerm.trim() ? searchResults : checklists;
+
+  if (loading) {
+    return (
+      <div className="min-h-screen flex flex-col bg-white text-black">
+        <Navbar />
+        <div className="container mx-auto px-4 py-8 flex justify-center items-center flex-grow">
+          <div className="text-center">
+            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-purple-400 mx-auto mb-4"></div>
+            <p className="text-gray-600">Loading checklists...</p>
+          </div>
+        </div>
+         
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen flex flex-col bg-white text-black">
+      <Navbar />
+
+      <div className="container mx-auto px-4 py-8">
+        <div className="flex justify-between items-center mb-8">
+          <h1 className="text-xl font-medium">
+  {searchTerm.trim() 
+    ? `Search Results for "${searchTerm}"` 
+    : selectedCategory 
+      ? `Checklists in ${categories.find(c => c.id === selectedCategory)?.name || 'Category'}`
+      : "Explore Checklists"}
+</h1>
+          <button
+            onClick={handleNewChecklist}
+            className="flex items-center gap-2 bg-purple-400 hover:bg-purple-500 text-white px-4 py-2 rounded-full transition-colors"
+          >
+            <Plus size={16} />
+            <span>New Checklist</span>
+          </button>
+        </div>
+
+        {/* Replace your current search bar section with this */}
+<div className="mb-6 flex flex-col sm:flex-row gap-4">
+  {/* Search Bar */}
+  <div className="flex-1 relative">
+    <div className="flex items-center bg-gray-50 rounded-lg px-4 py-2 border border-gray-200">
+      <Search size={20} className="text-gray-400 mr-3" />
+      <input
+        type="text"
+        placeholder="Search checklists..."
+        value={searchTerm}
+        onChange={(e) => setSearchTerm(e.target.value)}
+        className="flex-1 bg-transparent outline-none text-gray-700"
+      />
+    </div>
+    {isSearching && (
+      <div className="absolute right-4 top-1/2 transform -translate-y-1/2">
+        <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-purple-400"></div>
+      </div>
+    )}
+  </div>
+
+  {/* Category Filter */}
+  <div className="relative">
+    <select
+      value={selectedCategory || ""}
+      onChange={(e) => {
+        const categoryId = e.target.value;
+        if (categoryId) {
+          fetchChecklistsByCategory(categoryId);
+        } else {
+          clearCategoryFilter();
+        }
+      }}
+      className="appearance-none bg-gray-50 border border-gray-200 rounded-lg px-4 py-2 pr-8 text-gray-700 focus:outline-none focus:ring-1 focus:ring-purple-400 w-full"
+      disabled={isLoadingCategories}
+    >
+      <option value="">All Categories</option>
+      {isLoadingCategories ? (
+        <option>Loading categories...</option>
+      ) : (
+        categories.map((category) => (
+          <option key={category.id} value={category.id}>
+            {category.name}
+          </option>
+        ))
+      )}
+    </select>
+    <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2 text-gray-700">
+      <svg className="fill-current h-4 w-4" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20">
+        <path d="M9.293 12.95l.707.707L15.657 8l-1.414-1.414L10 10.828 5.757 6.586 4.343 8z" />
+      </svg>
+    </div>
+  </div>
+</div>
+        {error && (
+          <div className="mb-6 p-4 bg-red-50 border border-red-200 rounded-lg text-red-700">
+            Error: {error}
+          </div>
+        )}
+
+        {/* Updated Cards with uniform height */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          {displayedChecklists.length > 0 ? (
+            displayedChecklists.map((checklist) => (
+              <div key={checklist.id} className="h-[210px]">
+                <Link
+                  to={`/checklist/${checklist.id}`}
+                  className="block h-full"
+                >
+                  <div className="h-full w-full rounded-xl p-4 bg-white shadow-sm border border-gray-200 flex flex-col hover:shadow-md transition-shadow">
+                    {/* Top section - Avatar and Status */}
+                    <div className="flex justify-between items-center mb-3">
+                      <div className="flex items-center gap-2">
+                        <div className="w-8 h-8 rounded-full bg-purple-100 flex items-center justify-center">
+                          <User size={16} className="text-purple-600" />
+                        </div>
+                        <span className="font-medium text-gray-800 text-sm truncate">
+                          {checklist.user?.name} {checklist.user?.lastName}
+                        </span>
+                      </div>
+                      <span
+                        className={`px-2 py-1 rounded-full text-xs font-medium ${
+                          checklist.is_completed
+                            ? "bg-green-100 text-green-700"
+                            : "bg-blue-100 text-blue-700"
+                        }`}
+                      >
+                        {checklist.is_completed ? "Done" : "in progress"}
+                      </span>
+                    </div>
+
+                    {/* Main content - Title and Description */}
+                    <div className="flex-grow mb-3">
+                      <h3 className="font-semibold text-gray-900 text-base mb-2 line-clamp-2">
+                        {checklist.title}
+                      </h3>
+                      {checklist.description && (
+                        <p className="text-gray-600 text-sm line-clamp-3">
+                          {checklist.description}
+                        </p>
+                      )}
+                    </div>
+
+                    {/* Category */}
+                    {checklist.category && (
+                      <div className="mb-3">
+                        <span className="inline-block px-2 py-1 bg-purple-50 text-purple-700 text-xs rounded-full">
+                          {checklist.category.name}
+                        </span>
+                      </div>
+                    )}
+
+                    {/* Bottom section - Date and Actions */}
+                    <div className="flex justify-between items-center pt-2 border-t border-gray-100">
+                      <span className="text-xs text-gray-500">
+                        {formatDate(checklist.date_creation)}
+                      </span>
+                      <div className="flex gap-3 items-center">
+                        <button
+                          onClick={(e) => {
+                            e.preventDefault();
+                            handleShare(checklist);
+                          }}
+                          className="text-gray-400 hover:text-purple-600 transition-colors"
+                          title="Share checklist"
+                          disabled={isGeneratingShareLink}
+                        >
+                          <Share2 size={16} />
+                        </button>
+                        <button
+                          onClick={(e) => {
+                            e.preventDefault();
+                            handleFavorite(checklist);
+                          }}
+                          className={`transition-colors ${
+                            favorites.has(checklist.id)
+                              ? "text-purple-500"
+                              : "text-gray-400 hover:text-purple-600"
+                          }`}
+                          title={
+                            favorites.has(checklist.id)
+                              ? "Remove from favorites"
+                              : "Add to favorites"
+                          }
+                        >
+                          <Heart
+                            size={16}
+                            fill={
+                              favorites.has(checklist.id)
+                                ? "currentColor"
+                                : "none"
+                            }
+                          />
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </Link>
+              </div>
+            ))
+          ) : (
+            <div className="col-span-full text-center py-10 text-gray-400">
+              {searchTerm.trim() ? (
+                <div>
+                  <p className="mb-2">No checklists found for "{searchTerm}"</p>
+                  <p className="text-sm">
+                    Try different keywords or browse all checklists
+                  </p>
+                </div>
+              ) : (
+                <div>
+                  <p className="mb-2">No public checklists available.</p>
+                  <button
+                    className="bg-purple-400 hover:bg-purple-500 text-white px-4 py-2 rounded-md flex items-center gap-2 mx-auto transition-colors"
+                    onClick={handleNewChecklist}
+                  >
+                    <Plus size={20} />
+                    <span>Create First Checklist</span>
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* Search Info */}
+        {searchTerm.trim() && (
+          <div className="mt-4 text-center text-sm text-gray-500">
+            {isSearching
+              ? "Searching..."
+              : `Found ${searchResults.length} checklist${
+                  searchResults.length !== 1 ? "s" : ""
+                }`}
+          </div>
+        )}
+      </div>
+
+      {/* Share Modal - Same design as checklistDetails.jsx */}
+      {showShareModal && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-xl shadow-xl max-w-md w-full">
+            <div className="p-6">
+              <div className="flex justify-between items-center mb-4">
+                <h3 className="text-xl font-bold text-gray-900">
+                  Share Checklist
+                </h3>
+                <button
+                  onClick={() => setShowShareModal(false)}
+                  className="text-gray-500 hover:text-gray-700"
+                >
+                  <X size={20} />
+                </button>
+              </div>
+              <div className="mb-6">
+                <p className="text-gray-600 mb-3">Copy this link to share:</p>
+                <div className="flex">
+                  <input
+                    type="text"
+                    value={shareUrl}
+                    readOnly
+                    className="flex-1 p-3 border border-gray-300 rounded-l-lg bg-gray-50 text-gray-700 truncate"
+                  />
+                  <button
+                    onClick={copyShareLink}
+                    className={`px-4 py-2 rounded-r-lg text-white transition-all duration-200 ${
+                      copied
+                        ? "bg-purple-500 hover:bg-purple-900 "
+                        : "bg-purple-400 hover:bg-purple-500"
+                    } active:scale-95`}
+                  >
+                    {copied ? "Copied" : "Copy"}
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+       
+    </div>
+  );
+}
