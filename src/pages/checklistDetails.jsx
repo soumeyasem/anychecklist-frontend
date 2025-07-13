@@ -437,12 +437,7 @@ export default function ChecklistDetail() {
     setTimeout(() => setCopied(false), 2000);
   };
 
-  // Calculate completion percentage
-  const getCompletionPercentage = () => {
-    if (!checklistItems.length) return 0;
-    const completedItems = checklistItems.filter((item) => item.isChecked).length;
-    return Math.round((completedItems / checklistItems.length) * 100);
-  };
+ 
 
   if (loading) {
     return (
@@ -513,15 +508,7 @@ export default function ChecklistDetail() {
               <h2 className="text-2xl sm:text-3xl font-bold text-gray-900 break-words">
                 {checklist.title}
               </h2>
-              <span
-                className={`px-3 py-1 rounded-full text-xs font-semibold ${
-                  checklist.is_completed
-                    ? "bg-green-100 text-green-800"
-                    : "bg-blue-100 text-blue-800"
-                }`}
-              >
-                {checklist.is_completed ? "Completed" : "In Progress"}
-              </span>
+             
             </div>
 
             {checklist.description && (
@@ -530,16 +517,7 @@ export default function ChecklistDetail() {
 
             {/* Metadata grid */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 text-sm">
-              <div>
-                <p className="text-gray-500">Visibility</p>
-                <p className="font-medium">
-                  {checklist.is_public ? (
-                    <span className="text-green-600">Public</span>
-                  ) : (
-                    <span className="text-gray-600">Private</span>
-                  )}
-                </p>
-              </div>
+              
               <div>
                 <p className="text-gray-500">Category</p>
                 <p className="font-medium text-purple-600">
@@ -644,7 +622,7 @@ export default function ChecklistDetail() {
                 </div>
 
                 {/* Progress bar */}
-                <div className="mt-6 pt-4 border-t border-gray-100">
+                {/* <div className="mt-6 pt-4 border-t border-gray-100">
                   <div className="flex justify-between items-center mb-2">
                     <span className="text-sm font-medium text-gray-700">
                       Progress
@@ -659,7 +637,7 @@ export default function ChecklistDetail() {
                       style={{ width: `${getCompletionPercentage()}%` }}
                     ></div>
                   </div>
-                </div>
+                </div> */}
               </>
             )}
           </div>

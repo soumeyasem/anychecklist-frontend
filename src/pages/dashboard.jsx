@@ -1,6 +1,6 @@
 /* eslint-disable no-unused-vars */
 import { useState, useEffect } from "react";
-import { Heart, Search, Plus, Share2, User ,X,} from "lucide-react";
+import { Heart, Search, Plus, Share2, User, X } from "lucide-react";
 import Navbar from "./navbar";
 import Footer from "./footer";
 import { Link, useNavigate } from "react-router-dom";
@@ -23,11 +23,11 @@ export default function ChecklistDashboard() {
   const [shareUrl, setShareUrl] = useState("");
   const [isGeneratingShareLink, setIsGeneratingShareLink] = useState(false);
   const [currentSharingChecklist, setCurrentSharingChecklist] = useState(null);
-
-  // category 
+  const [usedChecklists, setUsedChecklists] = useState(new Set());
+  // category
   const [categories, setCategories] = useState([]);
-const [selectedCategory, setSelectedCategory] = useState(null);
-const [isLoadingCategories, setIsLoadingCategories] = useState(false);
+  const [selectedCategory, setSelectedCategory] = useState(null);
+  const [isLoadingCategories, setIsLoadingCategories] = useState(false);
   // Add these debug checks at the top of your ChecklistDashboard component
   useEffect(() => {
     console.log("=== Component Debug Info ===");
@@ -51,58 +51,117 @@ const [isLoadingCategories, setIsLoadingCategories] = useState(false);
 
     console.log("=== End Component Debug Info ===");
   }, []);
-
   useEffect(() => {
-  const fetchCategories = async () => {
+    const fetchUsedChecklists = async () => {
+      if (!isAuthenticated) return;
+
+      try {
+        const response = await fetch(
+          "http://127.0.0.1:8000/api/v1/my-used-checklists",
+          {
+            headers: {
+              Authorization: `Bearer ${token}`,
+            },
+          }
+        );
+
+        if (response.ok) {
+          const data = await response.json();
+          setUsedChecklists(new Set(data.used_checklists.map((c) => c.id)));
+        }
+      } catch (error) {
+        console.error("Error fetching used checklists:", error);
+      }
+    };
+
+    fetchUsedChecklists();
+  }, [isAuthenticated, token]);
+  useEffect(() => {
+    const fetchCategories = async () => {
+      try {
+        setIsLoadingCategories(true);
+        const response = await fetch("http://127.0.0.1:8000/api/v1/categories");
+
+        if (!response.ok) {
+          throw new Error("Failed to fetch categories");
+        }
+
+        const data = await response.json();
+        setCategories(data.categories || []);
+      } catch (error) {
+        console.error("Error fetching categories:", error);
+      } finally {
+        setIsLoadingCategories(false);
+      }
+    };
+
+    fetchCategories();
+  }, []);
+
+  const fetchChecklistsByCategory = async (categoryId) => {
     try {
-      setIsLoadingCategories(true);
-      const response = await fetch('http://127.0.0.1:8000/api/v1/categories');
-      
+      setLoading(true);
+      setError(null);
+      setSearchTerm(""); // Clear search term when selecting a category
+
+      const response = await fetch(
+        `http://127.0.0.1:8000/api/v1/categories/${categoryId}/checklists`
+      );
+
       if (!response.ok) {
-        throw new Error('Failed to fetch categories');
+        throw new Error("Failed to fetch checklists by category");
       }
 
       const data = await response.json();
-      setCategories(data.categories || []);
+      setChecklists(data.checklists || []);
+      setSelectedCategory(categoryId);
     } catch (error) {
-      console.error('Error fetching categories:', error);
+      console.error("Error fetching checklists by category:", error);
+      setError(error.message);
     } finally {
-      setIsLoadingCategories(false);
+      setLoading(false);
     }
   };
-
-  fetchCategories();
-}, []);
-
-  const fetchChecklistsByCategory = async (categoryId) => {
-  try {
-    setLoading(true);
-    setError(null);
-    setSearchTerm(""); // Clear search term when selecting a category
-
-    const response = await fetch(
-      `http://127.0.0.1:8000/api/v1/categories/${categoryId}/checklists`
-    );
-
-    if (!response.ok) {
-      throw new Error('Failed to fetch checklists by category');
-    }
-
-    const data = await response.json();
-    setChecklists(data.checklists || []);
-    setSelectedCategory(categoryId);
-  } catch (error) {
-    console.error('Error fetching checklists by category:', error);
-    setError(error.message);
-  } finally {
-    setLoading(false);
-  }
-};
   const clearCategoryFilter = () => {
-  setSelectedCategory(null);
-  fetchPublicChecklists();
-};
+    setSelectedCategory(null);
+    fetchPublicChecklists();
+  };
+  const handleUseChecklist = async (checklist) => {
+    if (!handleAuthAction("use")) return;
 
+    try {
+      console.log("Using checklist:", checklist.id);
+      const response = await fetch(
+        `http://127.0.0.1:8000/api/v1/checklists/${checklist.id}/use`,
+        {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${token}`,
+            "Content-Type": "application/json",
+          },
+        }
+      );
+
+      const data = await response.json();
+      console.log("Use checklist response:", data);
+
+      if (!response.ok) {
+        console.error("Failed to add checklist:", data);
+        throw new Error(
+          data.error || data.message || "Failed to add checklist"
+        );
+      }
+
+      // Add this checklist to the used set
+      setUsedChecklists((prev) => new Set(prev).add(checklist.id));
+
+      console.log("Checklist added to collection:", data);
+      alert(data.message || "Checklist added to your collection!");
+    } catch (error) {
+      console.error("Error using checklist:", error);
+      alert(error.message || "Network error. Please try again.");
+    }
+  };
   // Alternative handleFavorite using XMLHttpRequest as fallback
   const handleFavoriteXHR = async (checklist) => {
     console.log("Using XMLHttpRequest fallback");
@@ -498,7 +557,6 @@ const [isLoadingCategories, setIsLoadingCategories] = useState(false);
             <p className="text-gray-600">Loading checklists...</p>
           </div>
         </div>
-         
       </div>
     );
   }
@@ -510,12 +568,15 @@ const [isLoadingCategories, setIsLoadingCategories] = useState(false);
       <div className="container mx-auto px-4 py-8">
         <div className="flex justify-between items-center mb-8">
           <h1 className="text-xl font-medium">
-  {searchTerm.trim() 
-    ? `Search Results for "${searchTerm}"` 
-    : selectedCategory 
-      ? `Checklists in ${categories.find(c => c.id === selectedCategory)?.name || 'Category'}`
-      : "Explore Checklists"}
-</h1>
+            {searchTerm.trim()
+              ? `Search Results for "${searchTerm}"`
+              : selectedCategory
+              ? `Checklists in ${
+                  categories.find((c) => c.id === selectedCategory)?.name ||
+                  "Category"
+                }`
+              : "Explore Checklists"}
+          </h1>
           <button
             onClick={handleNewChecklist}
             className="flex items-center gap-2 bg-purple-400 hover:bg-purple-500 text-white px-4 py-2 rounded-full transition-colors"
@@ -526,59 +587,63 @@ const [isLoadingCategories, setIsLoadingCategories] = useState(false);
         </div>
 
         {/* Replace your current search bar section with this */}
-<div className="mb-6 flex flex-col sm:flex-row gap-4">
-  {/* Search Bar */}
-  <div className="flex-1 relative">
-    <div className="flex items-center bg-gray-50 rounded-lg px-4 py-2 border border-gray-200">
-      <Search size={20} className="text-gray-400 mr-3" />
-      <input
-        type="text"
-        placeholder="Search checklists..."
-        value={searchTerm}
-        onChange={(e) => setSearchTerm(e.target.value)}
-        className="flex-1 bg-transparent outline-none text-gray-700"
-      />
-    </div>
-    {isSearching && (
-      <div className="absolute right-4 top-1/2 transform -translate-y-1/2">
-        <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-purple-400"></div>
-      </div>
-    )}
-  </div>
+        <div className="mb-6 flex flex-col sm:flex-row gap-4">
+          {/* Search Bar */}
+          <div className="flex-1 relative">
+            <div className="flex items-center bg-gray-50 rounded-lg px-4 py-2 border border-gray-200">
+              <Search size={20} className="text-gray-400 mr-3" />
+              <input
+                type="text"
+                placeholder="Search checklists..."
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                className="flex-1 bg-transparent outline-none text-gray-700"
+              />
+            </div>
+            {isSearching && (
+              <div className="absolute right-4 top-1/2 transform -translate-y-1/2">
+                <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-purple-400"></div>
+              </div>
+            )}
+          </div>
 
-  {/* Category Filter */}
-  <div className="relative">
-    <select
-      value={selectedCategory || ""}
-      onChange={(e) => {
-        const categoryId = e.target.value;
-        if (categoryId) {
-          fetchChecklistsByCategory(categoryId);
-        } else {
-          clearCategoryFilter();
-        }
-      }}
-      className="appearance-none bg-gray-50 border border-gray-200 rounded-lg px-4 py-2 pr-8 text-gray-700 focus:outline-none focus:ring-1 focus:ring-purple-400 w-full"
-      disabled={isLoadingCategories}
-    >
-      <option value="">All Categories</option>
-      {isLoadingCategories ? (
-        <option>Loading categories...</option>
-      ) : (
-        categories.map((category) => (
-          <option key={category.id} value={category.id}>
-            {category.name}
-          </option>
-        ))
-      )}
-    </select>
-    <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2 text-gray-700">
-      <svg className="fill-current h-4 w-4" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20">
-        <path d="M9.293 12.95l.707.707L15.657 8l-1.414-1.414L10 10.828 5.757 6.586 4.343 8z" />
-      </svg>
-    </div>
-  </div>
-</div>
+          {/* Category Filter */}
+          <div className="relative">
+            <select
+              value={selectedCategory || ""}
+              onChange={(e) => {
+                const categoryId = e.target.value;
+                if (categoryId) {
+                  fetchChecklistsByCategory(categoryId);
+                } else {
+                  clearCategoryFilter();
+                }
+              }}
+              className="appearance-none bg-gray-50 border border-gray-200 rounded-lg px-4 py-2 pr-8 text-gray-700 focus:outline-none focus:ring-1 focus:ring-purple-400 w-full"
+              disabled={isLoadingCategories}
+            >
+              <option value="">All Categories</option>
+              {isLoadingCategories ? (
+                <option>Loading categories...</option>
+              ) : (
+                categories.map((category) => (
+                  <option key={category.id} value={category.id}>
+                    {category.name}
+                  </option>
+                ))
+              )}
+            </select>
+            <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2 text-gray-700">
+              <svg
+                className="fill-current h-4 w-4"
+                xmlns="http://www.w3.org/2000/svg"
+                viewBox="0 0 20 20"
+              >
+                <path d="M9.293 12.95l.707.707L15.657 8l-1.414-1.414L10 10.828 5.757 6.586 4.343 8z" />
+              </svg>
+            </div>
+          </div>
+        </div>
         {error && (
           <div className="mb-6 p-4 bg-red-50 border border-red-200 rounded-lg text-red-700">
             Error: {error}
@@ -605,15 +670,21 @@ const [isLoadingCategories, setIsLoadingCategories] = useState(false);
                           {checklist.user?.name} {checklist.user?.lastName}
                         </span>
                       </div>
-                      <span
-                        className={`px-2 py-1 rounded-full text-xs font-medium ${
-                          checklist.is_completed
-                            ? "bg-green-100 text-green-700"
-                            : "bg-blue-100 text-blue-700"
-                        }`}
-                      >
-                        {checklist.is_completed ? "Done" : "in progress"}
-                      </span>
+                      {checklist.user_id !== user?.id && (
+                        <button
+                          onClick={(e) => {
+                            e.preventDefault();
+                            handleUseChecklist(checklist);
+                          }}
+                          className={`px-2 py-1 rounded-full text-xs font-medium ${
+                            usedChecklists.has(checklist.id)
+                              ? "bg-green-100 text-green-700 hover:bg-green-200"
+                              : "bg-purple-100 text-purple-700 hover:bg-purple-200"
+                          } transition-colors`}
+                        >
+                          {usedChecklists.has(checklist.id) ? "Used" : "Use"}
+                        </button>
+                      )}
                     </div>
 
                     {/* Main content - Title and Description */}
@@ -763,8 +834,6 @@ const [isLoadingCategories, setIsLoadingCategories] = useState(false);
           </div>
         </div>
       )}
-
-       
     </div>
   );
 }

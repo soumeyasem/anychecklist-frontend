@@ -80,7 +80,7 @@ const Navbar = () => {
       <nav className="py-4 px-4 md:px-8">
         <div className="flex items-center justify-between max-w-screen-xl mx-auto">
           <div className="flex items-center gap-8">
-            <Link to={'/'}>
+            <Link to={"/"}>
               <div className="flex items-center gap-3">
                 <div className="bg-purple-400 p-2 rounded-lg">
                   <CheckSquare className="text-white" size={16} />
@@ -278,6 +278,13 @@ const Navbar = () => {
                         Mes checklists
                       </Link>
                       <Link
+                        to="/my-used-checklists"
+                        className="block px-4 py-2 text-gray-700 hover:bg-gray-100 flex items-center"
+                      >
+                        <ClipboardCheck size={16} className="mr-2" />
+                        My Used Checklists
+                      </Link>
+                      <Link
                         to="/favoris"
                         className="block px-4 py-2 text-gray-700 hover:bg-gray-100 flex items-center"
                       >
@@ -285,12 +292,12 @@ const Navbar = () => {
                         Favoris
                       </Link>
 
-                      {isModerator()  && (
+                      {isModerator() && (
                         <div className="border-t border-gray-100 pt-1 mt-1">
                           <div className="px-4 py-1 text-sm font-medium text-gray-500">
                             Modération de contenu
                           </div>
-                         
+
                           <Link
                             to="/reported-checklists"
                             className="block px-4 py-2 text-gray-700 hover:bg-gray-100 flex items-center"
