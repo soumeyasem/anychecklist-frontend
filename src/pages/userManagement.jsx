@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Plus, Trash2, Edit, UserCheck, UserX, Search, Save, X, AlertTriangle } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import axios from 'axios';
+import api from '../axios';
 
 export default function UserManagement() {
   const { isAuthenticated, isAdmin, token } = useAuth();
@@ -23,16 +23,9 @@ export default function UserManagement() {
   const [sortField, setSortField] = useState('name');
   const [sortDirection, setSortDirection] = useState('asc');
 
-  // Create axios instance with auth headers
-  const api = axios.create({
-    baseURL: 'http://127.0.0.1:8000/api/v1',
-    headers: {
-      'Authorization': `Bearer ${token}`,
-      'Accept': 'application/json',
-    }
-  });
+  
 
-  useEffect(() => {
+   useEffect(() => {
     if (isAuthenticated && isAdmin()) {
       fetchUsers();
     }

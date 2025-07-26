@@ -1,6 +1,6 @@
 import { useAuth } from "../context/AuthContext";
 import { useNavigate } from "react-router-dom";
-import axios from "axios";
+import api from "../axios"; // Changed from axios to our custom api
 import { useState, useEffect } from "react";
 
 const VerifyEmailNotice = () => {
@@ -10,7 +10,6 @@ const VerifyEmailNotice = () => {
   const [error, setError] = useState("");
   const [showLoginButton, setShowLoginButton] = useState(false);
   const [resending, setResending] = useState(false);
-  const BASE_URL = 'http://127.0.0.1:8000';
 
   useEffect(() => {
     // Show login button after 3 seconds
@@ -24,12 +23,11 @@ const VerifyEmailNotice = () => {
   const handleResendVerification = async () => {
     setResending(true);
     try {
-      const response = await axios.post(
-        `${BASE_URL}/api/v1/email/verify/resend`,
+      const response = await api.post(
+        "/email/verify/resend",
         {},
         {
           headers: {
-            Authorization: `Bearer ${localStorage.getItem('token')}`,
             Accept: 'application/json'
           }
         }

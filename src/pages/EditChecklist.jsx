@@ -1,35 +1,41 @@
 import { useState, useEffect } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
+import api from "../axios";
 
 export default function EditChecklist() {
   const { isAuthenticated } = useAuth();
   const navigate = useNavigate();
-  const { checklistId } = useParams(); // Getting the checklist ID from the URL
+  const { checklistId } = useParams();
   const [checklist, setChecklist] = useState(null);
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   
   useEffect(() => {
     if (!isAuthenticated) {
-      navigate("/login"); // Redirect to login if not authenticated
+      navigate("/login");
     }
     fetchChecklist(checklistId);
   }, [checklistId, isAuthenticated, navigate]);
 
   const fetchChecklist = async (id) => {
-    // Here you'd fetch the checklist data from your API using the id
-    const response = await fetch(`https://jsonplaceholder.typicode.com/todos/${id}`);
-    const data = await response.json();
-    setChecklist(data);
-    setTitle(data.title);
-    setDescription(data.description || "");
+    try {
+      const response = await api.get(`/checklists/${id}`);
+      setChecklist(response.data);
+      setTitle(response.data.title);
+      setDescription(response.data.description || "");
+    } catch (error) {
+      console.error("Error fetching checklist:", error);
+    }
   };
 
-  const handleSave = () => {
-    // Send updated data to the backend and then navigate back
-    console.log("Saving checklist", { title, description });
-    navigate("/my-checklists");
+  const handleSave = async () => {
+    try {
+      await api.put(`/checklists/${checklistId}`, { title, description });
+      navigate("/my-checklists");
+    } catch (error) {
+      console.error("Error saving checklist:", error);
+    }
   };
 
   if (!checklist) return <div>Loading...</div>;

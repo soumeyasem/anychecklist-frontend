@@ -4,9 +4,10 @@ import Navbar from "./navbar";
 import Footer from "./footer";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
+import api from "../axios";
 
 export default function MyChecklists() {
-  const { isAuthenticated, user, token } = useAuth();
+  const { isAuthenticated, user } = useAuth();
   const navigate = useNavigate();
   const [checklists, setChecklists] = useState([]);
   const [searchTerm, setSearchTerm] = useState("");
@@ -28,7 +29,7 @@ export default function MyChecklists() {
       ) {
         navigate("/signup");
       } else {
-        navigate("/dashboard");
+        navigate("/Home");
       }
       return;
     }
@@ -36,19 +37,12 @@ export default function MyChecklists() {
     fetchUserChecklists();
     fetchFavoriteStates();
   }, [isAuthenticated, navigate]);
+
   const fetchUserChecklists = async () => {
     setIsLoading(true);
     try {
-      const response = await fetch(`http://127.0.0.1:8000/api/v1/checklists`, {
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
-      }); 
-
-      if (!response.ok) throw new Error("Failed to fetch checklists");
-
-      const data = await response.json();
-      setChecklists(data.checklists || []);
+      const response = await api.get("/checklists");
+      setChecklists(response.data.checklists || []);
     } catch (error) {
       console.error("Error fetching user checklists:", error);
     } finally {
@@ -56,24 +50,15 @@ export default function MyChecklists() {
     }
   };
 
-  // Fetch favorite states
   const fetchFavoriteStates = async () => {
     if (!isAuthenticated) return;
 
     try {
-      const response = await fetch("http://127.0.0.1:8000/api/v1/favorites", {
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
-      });
-
-      if (response.ok) {
-        const data = await response.json();
-        const favoriteIds = new Set(
-          data.favorites.map((fav) => fav.checklist_id)
-        );
-        setFavorites(favoriteIds);
-      }
+      const response = await api.get("/favorites");
+      const favoriteIds = new Set(
+        response.data.favorites.map((fav) => fav.checklist_id)
+      );
+      setFavorites(favoriteIds);
     } catch (error) {
       console.error("Error fetching favorites:", error);
     }
@@ -83,169 +68,57 @@ export default function MyChecklists() {
     navigate("/create-checklist");
   };
 
-  // Updated favorite handler like in dashboard
   const handleFavorite = async (e, checklist) => {
     e.stopPropagation();
 
-    // Check if already favorited
     if (favorites.has(checklist.id)) {
-      console.log("Already favorited, attempting to remove...");
       return handleRemoveFavorite(e, checklist);
     }
 
     try {
-      console.log("Adding to favorites:", checklist.id);
-
-      const response = await fetch(
-        `http://127.0.0.1:8000/api/v1/favorites/${checklist.id}`,
-        {
-          method: "POST",
-          headers: {
-            Authorization: `Bearer ${token}`,
-            "Content-Type": "application/json",
-          },
-        }
-      );
-
-      const responseText = await response.text();
-      console.log("Response:", { status: response.status, text: responseText });
-
-      if (response.ok) {
-        const data = JSON.parse(responseText);
-        console.log("Added to favorites successfully:", data);
-        setFavorites((prev) => new Set([...prev, checklist.id]));
-
-        // Show success message
-        if (data.message) {
-          console.log(data.message);
-        }
-      } else {
-        const errorData = JSON.parse(responseText);
-        console.error("Failed to add to favorites:", errorData);
-
-        // Handle specific error cases
-        if (response.status === 403) {
-          if (errorData.error === "Invalid checklist") {
-            alert(
-              "This checklist cannot be added to favorites. It may be private or no longer available."
-            );
-          } else if (errorData.error === "Already favorited") {
-            // Update local state to reflect server state
-            setFavorites((prev) => new Set([...prev, checklist.id]));
-            console.log(
-              "Checklist was already favorited, updating local state"
-            );
-          } else {
-            alert(
-              "You don't have permission to add this checklist to favorites."
-            );
-          }
-        } else if (response.status === 401) {
-          alert("Please log in again to add favorites.");
-        } else if (response.status === 404) {
-          alert("This checklist is no longer available.");
-        } else {
-          alert(
-            `Failed to add to favorites: ${errorData.error || "Unknown error"}`
-          );
-        }
-      }
+      const response = await api.post(`/favorites/${checklist.id}`);
+      setFavorites((prev) => new Set([...prev, checklist.id]));
     } catch (error) {
-      console.error("Network error:", error);
-      alert("Network error. Please check your connection and try again.");
+      console.error("Error adding favorite:", error);
+      alert(error.response?.data?.message || "Failed to add favorite");
     }
   };
 
-  // Add function to remove from favorites
   const handleRemoveFavorite = async (e, checklist) => {
     e.stopPropagation();
 
     try {
-      console.log("Removing from favorites:", checklist.id);
-
-      const response = await fetch(
-        `http://127.0.0.1:8000/api/v1/favorites/${checklist.id}`,
-        {
-          method: "DELETE",
-          headers: {
-            Authorization: `Bearer ${token}`,
-            "Content-Type": "application/json",
-          },
-        }
-      );
-
-      if (response.ok) {
-        console.log("Removed from favorites successfully");
-        setFavorites((prev) => {
-          const newFavorites = new Set(prev);
-          newFavorites.delete(checklist.id);
-          return newFavorites;
-        });
-      } else {
-        const errorData = await response.json();
-        console.error("Failed to remove from favorites:", errorData);
-        alert("Failed to remove from favorites. Please try again.");
-      }
+      await api.delete(`/favorites/${checklist.id}`);
+      setFavorites((prev) => {
+        const newFavorites = new Set(prev);
+        newFavorites.delete(checklist.id);
+        return newFavorites;
+      });
     } catch (error) {
-      console.error("Error removing from favorites:", error);
-      alert("Network error. Please try again.");
+      console.error("Error removing favorite:", error);
+      alert("Failed to remove favorite. Please try again.");
     }
   };
 
-  // Updated share handler like in dashboard
   const handleShare = async (e, checklist) => {
     e.stopPropagation();
 
     try {
-      console.log("Generating share link for checklist:", checklist.id);
       setIsGeneratingShareLink(true);
       setCurrentSharingChecklist(checklist);
-
-      const response = await fetch(
-        `http://127.0.0.1:8000/api/v1/checklists/${checklist.id}/share`,
-        {
-          method: "POST",
-          headers: {
-            Authorization: `Bearer ${token}`,
-            "Content-Type": "application/json",
-          },
-        }
-      );
-
-      const responseData = await response.json();
-      console.log("Share response:", responseData);
-
-      if (response.ok) {
-        setShareUrl(responseData.url);
-        setShowShareModal(true);
-      } else {
-        console.error("Failed to generate share link:", responseData);
-
-        // Handle different error cases
-        if (response.status === 403) {
-          alert("You can only share your own checklists.");
-        } else if (response.status === 404) {
-          alert("Checklist not found.");
-        } else {
-          alert(
-            `Failed to generate share link: ${
-              responseData.error || "Unknown error"
-            }`
-          );
-        }
-      }
+      const response = await api.post(`/checklists/${checklist.id}/share`);
+      setShareUrl(response.data.url);
+      setShowShareModal(true);
     } catch (error) {
       console.error("Error generating share link:", error);
-      alert("Network error. Please check your connection and try again.");
+      alert(error.response?.data?.message || "Failed to generate share link");
     } finally {
       setIsGeneratingShareLink(false);
     }
   };
 
-  // Copy share link to clipboard
   const copyShareLink = () => {
     navigator.clipboard.writeText(shareUrl);
-    // alert('Share link copied to clipboard!');
   };
 
   const formatDate = (dateString) => {
@@ -256,7 +129,6 @@ export default function MyChecklists() {
   const filteredChecklists = checklists.filter((item) =>
     item.title.toLowerCase().includes(searchTerm.toLowerCase())
   );
-
   return (
     <div className="min-h-screen flex flex-col bg-white text-black">
       <Navbar />

@@ -29,7 +29,7 @@ const Hero = () => {
             </p>
             <div className="flex flex-col sm:flex-row justify-center gap-4 mb-12">
               {isAuthenticated ? (
-                <Link to={"/dashboard"}>
+                <Link to={"/Home"}>
                   <button className="bg-purple-400 hover:bg-purple-500 transition-transform transform hover:scale-105 rounded-md text-white px-6 py-3 text-lg">
                     Dashboard
                   </button>
@@ -41,7 +41,7 @@ const Hero = () => {
                       Sign Up
                     </button>
                   </Link>
-                  <Link to={"/dashboard"}>
+                  <Link to={"/Home"}>
                     <button className="border border-gray-300 rounded-md hover:bg-gray-100 text-gray-700 px-6 py-3 text-lg">
                       Explore
                     </button>
@@ -144,7 +144,7 @@ const Hero = () => {
                 </p>
               </div>
               {isAuthenticated ? (
-                <Link to={"/dashboard"}>
+                <Link to={"/Home"}>
                   <button className="bg-purple-400 hover:bg-purple-500 transition-transform duration-300 hover:scale-105 px-8 py-4 text-lg font-medium rounded-md text-white">
                     Dashboard
                   </button>

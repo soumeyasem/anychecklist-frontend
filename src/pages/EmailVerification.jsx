@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
-import { useParams, useNavigate } from "react-router-dom";
+import {  useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
-import axios from "axios";
+import api from "../axios";
 import { useSearchParams } from "react-router-dom";
 const EmailVerification = () => {
   
@@ -16,38 +16,29 @@ const signature = searchParams.get('signature');
   const [verifying, setVerifying] = useState(true);
   const [error, setError] = useState(null);
   const [success, setSuccess] = useState(false);
-  const BASE_URL = 'http://127.0.0.1:8000';
+  const BASE_URL = 'http://172.20.10.9:8000';
   
   console.log("Params from URL:", id, hash);
   
-  useEffect(() => {
-    
+   useEffect(() => {
     const verifyEmail = async () => {
       try {
         console.log("Verifying email with ID:", id, "and hash:", hash);
         if (id && hash) {
+          const response = await api.get(
+            `/email/verify?id=${id}&hash=${hash}&expires=${expires}&signature=${signature}`
+          );
           
-         const response = await axios.get(
-  `${BASE_URL}/api/v1/email/verify?id=${id}&hash=${hash}&expires=${expires}&signature=${signature}`,
-  {
-    headers: {
-      Accept: 'application/json',
-    }
-  }
-
-);
-          // console.log("User ID from params:", Id);
           console.log("Verification response:", response.data);
           if (response.data.success) {
-  if (response.data.user) {
-    localStorage.setItem("user", JSON.stringify(response.data.user));
-    // If you use a context, also setUser() or update state here
-  }
-  setSuccess(true);
-  setTimeout(() => {
-    navigate("/dashboard");
-  }, 2000);
-} else {
+            if (response.data.user) {
+              localStorage.setItem("user", JSON.stringify(response.data.user));
+            }
+            setSuccess(true);
+            setTimeout(() => {
+              navigate("/Home");
+            }, 2000);
+          } else {
             setError(response.data.message || "Verification failed");
           }
         }
@@ -60,20 +51,11 @@ const signature = searchParams.get('signature');
     };
 
     verifyEmail();
-  }, [id, hash, navigate, login, BASE_URL]);
+  }, [id, hash, navigate, login]);
 
   const handleResendVerification = async () => {
     try {
-      const response = await axios.post(
-        `${BASE_URL}/api/v1/email/verify/resend`,
-        {},
-        {
-          headers: {
-            Authorization: `Bearer ${localStorage.getItem('token')}`,
-            Accept: 'application/json'
-          }
-        }
-      );
+      const response = await api.post(`/email/verify/resend`);
       alert(response.data.message || "Verification email has been resent!");
     } catch (err) {
       setError(err.response?.data?.message || "Failed to resend verification email. Please try again.");

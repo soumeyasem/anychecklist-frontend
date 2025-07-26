@@ -8,7 +8,7 @@ const AdminRoute = ({ children }) => {
 
   if (loading) return <div>Loading...</div>;
   if (!isAuthenticated) return <Navigate to="/login" state={{ from: location }} />;
-  if (user?.role !== "admin") return <Navigate to="/dashboard" />;
+  if (user?.role !== "admin") return <Navigate to="/Home" />;
 
   return children;
 };

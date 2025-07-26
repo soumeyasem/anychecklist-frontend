@@ -8,7 +8,7 @@ const ModeratorRoute = ({ children }) => {
 
   if (loading) return <div>Loading...</div>;
   if (!isAuthenticated) return <Navigate to="/login" state={{ from: location }} />;
-  if (!["admin", "moderator"].includes(user?.role)) return <Navigate to="/dashboard" />;
+  if (!["admin", "moderator"].includes(user?.role)) return <Navigate to="/Home" />;
 
   return children;
 };

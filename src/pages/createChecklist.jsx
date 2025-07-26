@@ -24,7 +24,7 @@ export default function ChecklistCreationForm() {
   const [loadingCategories, setLoadingCategories] = useState(true);
   const [error, setError] = useState(null);
 
-  const API_BASE_URL = 'http://127.0.0.1:8000/api/v1';
+  const API_BASE_URL = 'http://172.20.10.9:8000/api/v1';
 
   // Check authentication on mount
   useEffect(() => {
@@ -32,7 +32,7 @@ export default function ChecklistCreationForm() {
       if (window.confirm("Vous devez être connecté pour créer ou éditer une checklist. Voulez-vous vous inscrire maintenant ?")) {
         navigate("/signup");
       } else {
-        navigate("/dashboard");
+        navigate("/Home");
       }
       return;
     }
@@ -114,7 +114,7 @@ export default function ChecklistCreationForm() {
       } catch (error) {
         console.error("Error fetching checklist:", error);
         setError("Could not load the requested checklist");
-        setTimeout(() => navigate("/dashboard"), 2000);
+        setTimeout(() => navigate("/Home"), 2000);
       } finally {
         setIsLoading(false);
       }
@@ -238,7 +238,7 @@ export default function ChecklistCreationForm() {
       }
 
       alert(`Checklist ${checklistId ? 'updated' : 'created'} successfully!`);
-      navigate("/dashboard");
+      navigate("/Home");
 
     } catch (error) {
       console.error("Error saving checklist:", error);
@@ -251,10 +251,10 @@ export default function ChecklistCreationForm() {
   const handleCancel = () => {
     if (title || description || items.length > 0) {
       if (window.confirm("Voulez-vous annuler ? Les données saisies seront perdues.")) {
-        navigate("/dashboard");
+        navigate("/Home");
       }
     } else {
-      navigate("/dashboard");
+      navigate("/Home");
     }
   };
 

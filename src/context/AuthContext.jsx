@@ -1,9 +1,12 @@
 import { createContext, useState, useContext, useEffect } from "react";
 import axios from "axios";
+import api from "../axios"; // Import your configured axios instance
 import { useNavigate } from "react-router-dom";
 
 // Create a separate axios instance for auth requests to avoid interceptor interference
-const authAxios = axios.create();
+const authAxios = axios.create({
+  baseURL: "http://192.168.1.33/api/v1", // Use the same baseURL as your main api
+});
 
 export const AuthContext = createContext();
 
@@ -30,13 +33,13 @@ export const AuthProvider = ({ children }) => {
           setUser(parsedUser);
           setToken(storedToken);
           setIsAuthenticated(true);
-          axios.defaults.headers.common["Authorization"] = `Bearer ${storedToken}`;
+          api.defaults.headers.common["Authorization"] = `Bearer ${storedToken}`;
           
           // Only try to refresh token if we have a refresh token
           const refreshToken = localStorage.getItem("refresh_token");
           if (refreshToken) {
             try {
-              await refreshToken();
+              await performTokenRefresh();
             } catch (error) {
               console.error("Initial token refresh failed:", error);
               // Only logout if the token is actually invalid (401/403)
@@ -57,9 +60,43 @@ export const AuthProvider = ({ children }) => {
     initializeAuth();
   }, []);
 
+  const performTokenRefresh = async () => {
+    try {
+      const refreshTokenValue = localStorage.getItem("refresh_token");
+      if (!refreshTokenValue) {
+        throw new Error("No refresh token available");
+      }
+
+      const response = await authAxios.post("/auth/refresh", {
+        refresh_token: refreshTokenValue
+      });
+      
+      const { access_token, refresh_token: newRefreshToken, user: updatedUser } = response.data;
+      
+      setToken(access_token);
+      setUser(updatedUser);
+      setIsAuthenticated(true);
+      
+      localStorage.setItem("token", access_token);
+      localStorage.setItem("user", JSON.stringify(updatedUser));
+      
+      // Store the new refresh token if provided
+      if (newRefreshToken) {
+        localStorage.setItem("refresh_token", newRefreshToken);
+      }
+      
+      api.defaults.headers.common["Authorization"] = `Bearer ${access_token}`;
+      
+      return access_token;
+    } catch (error) {
+      console.error("Token refresh failed:", error);
+      throw error;
+    }
+  };
+
   // Setup axios interceptor for automatic token refresh
   useEffect(() => {
-    const requestInterceptor = axios.interceptors.request.use(
+    const requestInterceptor = api.interceptors.request.use(
       (config) => {
         const storedToken = localStorage.getItem("token");
         if (storedToken) {
@@ -70,7 +107,7 @@ export const AuthProvider = ({ children }) => {
       (error) => Promise.reject(error)
     );
 
-    const responseInterceptor = axios.interceptors.response.use(
+    const responseInterceptor = api.interceptors.response.use(
       (response) => response,
       async (error) => {
         const originalRequest = error.config;
@@ -89,10 +126,10 @@ export const AuthProvider = ({ children }) => {
           const refreshTokenValue = localStorage.getItem("refresh_token");
           if (refreshTokenValue) {
             try {
-              const refreshed = await refreshToken();
+              const refreshed = await performTokenRefresh();
               if (refreshed) {
                 originalRequest.headers.Authorization = `Bearer ${refreshed}`;
-                return axios(originalRequest);
+                return api(originalRequest);
               }
             } catch (refreshError) {
               console.error("Token refresh failed:", refreshError);
@@ -111,45 +148,10 @@ export const AuthProvider = ({ children }) => {
     );
 
     return () => {
-      axios.interceptors.request.eject(requestInterceptor);
-      axios.interceptors.response.eject(responseInterceptor);
+      api.interceptors.request.eject(requestInterceptor);
+      api.interceptors.response.eject(responseInterceptor);
     };
   }, []);
-
-  const refreshToken = async () => {
-    try {
-      const refreshTokenValue = localStorage.getItem("refresh_token");
-      if (!refreshTokenValue) {
-        throw new Error("No refresh token available");
-      }
-
-      const response = await axios.post("http://127.0.0.1:8000/api/v1/auth/refresh", {
-        refresh_token: refreshTokenValue
-      });
-      
-      const { access_token, refresh_token: newRefreshToken, user: updatedUser } = response.data;
-      console.log(response.data);
-      setToken(access_token);
-      setUser(updatedUser);
-      setIsAuthenticated(true);
-      
-      localStorage.setItem("token", access_token);
-      localStorage.setItem("user", JSON.stringify(updatedUser));
-      localStorage.setItem("refresh_token", access_token);
-      
-      // Update refresh token if provided
-      // if (newRefreshToken) {
-      //   localStorage.setItem("refresh_token", access_token);
-      // }
-      
-      axios.defaults.headers.common["Authorization"] = `Bearer ${access_token}`;
-      
-      return access_token;
-    } catch (error) {
-      console.error("Token refresh failed:", error);
-      throw error;
-    }
-  };
 
   // Auto-refresh token every 50 minutes (before it expires)
   useEffect(() => {
@@ -158,7 +160,7 @@ export const AuthProvider = ({ children }) => {
         const refreshTokenValue = localStorage.getItem("refresh_token");
         if (refreshTokenValue) {
           try {
-            await refreshToken();
+            await performTokenRefresh();
             console.log("Token refreshed successfully");
           } catch (error) {
             console.error("Scheduled token refresh failed:", error);
@@ -181,14 +183,14 @@ export const AuthProvider = ({ children }) => {
     localStorage.removeItem("user");
     localStorage.removeItem("token");
     localStorage.removeItem("refresh_token");
-    delete axios.defaults.headers.common["Authorization"];
+    delete api.defaults.headers.common["Authorization"];
     navigate("/");
   };
 
   const login = async (credentials) => {
     try {
       // Use the separate authAxios instance that doesn't have interceptors
-      const response = await authAxios.post("http://127.0.0.1:8000/api/v1/auth/login", credentials);
+      const response = await authAxios.post("/auth/login", credentials);
       const { access_token, refresh_token, user } = response.data;
       
       setToken(access_token);
@@ -202,7 +204,7 @@ export const AuthProvider = ({ children }) => {
         localStorage.setItem("refresh_token", refresh_token);
       }
       
-      axios.defaults.headers.common["Authorization"] = `Bearer ${access_token}`;
+      api.defaults.headers.common["Authorization"] = `Bearer ${access_token}`;
       
       return { 
         success: true,
@@ -228,9 +230,9 @@ export const AuthProvider = ({ children }) => {
   const register = async (userData) => {
     try {
       // Use the separate authAxios instance that doesn't have interceptors
-      const response = await authAxios.post("http://127.0.0.1:8000/api/v1/auth/register", userData);
+      const response = await authAxios.post("/auth/register", userData);
       const { access_token, refresh_token, user } = response.data;
-      console.log(response.data);
+      
       setToken(access_token);
       setUser(user);
       setIsAuthenticated(true);
@@ -243,9 +245,8 @@ export const AuthProvider = ({ children }) => {
         localStorage.setItem("refresh_token", refresh_token);
       }
       
-      axios.defaults.headers.common["Authorization"] = `Bearer ${access_token}`;
+      api.defaults.headers.common["Authorization"] = `Bearer ${access_token}`;
       
-      //navigate(`/email/verify/${user.id}/${hash}`);
       return { success: true };
     } catch (error) {
       return { 
@@ -257,7 +258,7 @@ export const AuthProvider = ({ children }) => {
 
   const logout = async () => {
     try {
-      await axios.post("http://127.0.0.1:8000/api/v1/auth/logout");
+      await api.post("/auth/logout");
     } catch (error) {
       console.error("Logout error:", error);
     } finally {
@@ -285,7 +286,7 @@ export const AuthProvider = ({ children }) => {
     register,
     updateUser,
     checkRole,
-    refreshToken,
+    refreshToken: performTokenRefresh,
     isAdmin: () => checkRole(["admin"]),
     isModerator: () => checkRole(["moderator"]),
     isUser: () => checkRole(["user"])

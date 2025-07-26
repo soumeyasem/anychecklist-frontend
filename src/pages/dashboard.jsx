@@ -6,6 +6,8 @@ import Footer from "./footer";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { useParams } from "react-router-dom";
+// Add this import at the top
+import api from '../axios';
 export default function ChecklistDashboard() {
   const { isAuthenticated, user, token } = useAuth();
   const navigate = useNavigate();
@@ -52,116 +54,73 @@ export default function ChecklistDashboard() {
     console.log("=== End Component Debug Info ===");
   }, []);
   useEffect(() => {
-    const fetchUsedChecklists = async () => {
-      if (!isAuthenticated) return;
+  const fetchUsedChecklists = async () => {
+    if (!isAuthenticated) return;
 
-      try {
-        const response = await fetch(
-          "http://127.0.0.1:8000/api/v1/my-used-checklists",
-          {
-            headers: {
-              Authorization: `Bearer ${token}`,
-            },
-          }
-        );
-
-        if (response.ok) {
-          const data = await response.json();
-          setUsedChecklists(new Set(data.used_checklists.map((c) => c.id)));
-        }
-      } catch (error) {
-        console.error("Error fetching used checklists:", error);
-      }
-    };
-
-    fetchUsedChecklists();
-  }, [isAuthenticated, token]);
-  useEffect(() => {
-    const fetchCategories = async () => {
-      try {
-        setIsLoadingCategories(true);
-        const response = await fetch("http://127.0.0.1:8000/api/v1/categories");
-
-        if (!response.ok) {
-          throw new Error("Failed to fetch categories");
-        }
-
-        const data = await response.json();
-        setCategories(data.categories || []);
-      } catch (error) {
-        console.error("Error fetching categories:", error);
-      } finally {
-        setIsLoadingCategories(false);
-      }
-    };
-
-    fetchCategories();
-  }, []);
-
-  const fetchChecklistsByCategory = async (categoryId) => {
     try {
-      setLoading(true);
-      setError(null);
-      setSearchTerm(""); // Clear search term when selecting a category
-
-      const response = await fetch(
-        `http://127.0.0.1:8000/api/v1/categories/${categoryId}/checklists`
-      );
-
-      if (!response.ok) {
-        throw new Error("Failed to fetch checklists by category");
-      }
-
-      const data = await response.json();
-      setChecklists(data.checklists || []);
-      setSelectedCategory(categoryId);
+      const response = await api.get('/my-used-checklists');
+      setUsedChecklists(new Set(response.data.used_checklists.map((c) => c.id)));
     } catch (error) {
-      console.error("Error fetching checklists by category:", error);
-      setError(error.message);
-    } finally {
-      setLoading(false);
+      console.error("Error fetching used checklists:", error);
     }
   };
+
+  fetchUsedChecklists();
+}, [isAuthenticated, token]);
+  useEffect(() => {
+  const fetchCategories = async () => {
+    try {
+      setIsLoadingCategories(true);
+      const response = await api.get('/categories');
+      setCategories(response.data.categories || []);
+    } catch (error) {
+      console.error("Error fetching categories:", error);
+    } finally {
+      setIsLoadingCategories(false);
+    }
+  };
+
+  fetchCategories();
+}, []);
+
+  const fetchChecklistsByCategory = async (categoryId) => {
+  try {
+    setLoading(true);
+    setError(null);
+    setSearchTerm(""); // Clear search term when selecting a category
+
+    const response = await api.get(`/categories/${categoryId}/checklists`);
+    setChecklists(response.data.checklists || []);
+    setSelectedCategory(categoryId);
+  } catch (error) {
+    console.error("Error fetching checklists by category:", error);
+    setError(error.response?.data?.message || error.message);
+  } finally {
+    setLoading(false);
+  }
+};
+
   const clearCategoryFilter = () => {
     setSelectedCategory(null);
     fetchPublicChecklists();
   };
   const handleUseChecklist = async (checklist) => {
-    if (!handleAuthAction("use")) return;
+  if (!handleAuthAction("use")) return;
 
-    try {
-      console.log("Using checklist:", checklist.id);
-      const response = await fetch(
-        `http://127.0.0.1:8000/api/v1/checklists/${checklist.id}/use`,
-        {
-          method: "POST",
-          headers: {
-            Authorization: `Bearer ${token}`,
-            "Content-Type": "application/json",
-          },
-        }
-      );
-
-      const data = await response.json();
-      console.log("Use checklist response:", data);
-
-      if (!response.ok) {
-        console.error("Failed to add checklist:", data);
-        throw new Error(
-          data.error || data.message || "Failed to add checklist"
-        );
-      }
-
-      // Add this checklist to the used set
-      setUsedChecklists((prev) => new Set(prev).add(checklist.id));
-
-      console.log("Checklist added to collection:", data);
-      alert(data.message || "Checklist added to your collection!");
-    } catch (error) {
-      console.error("Error using checklist:", error);
-      alert(error.message || "Network error. Please try again.");
-    }
-  };
+  try {
+    console.log("Using checklist:", checklist.id);
+    const response = await api.post(`/checklists/${checklist.id}/use`);
+    
+    // Add this checklist to the used set
+    setUsedChecklists((prev) => new Set(prev).add(checklist.id));
+    
+    console.log("Checklist added to collection:", response.data);
+    alert(response.data.message || "Checklist added to your collection!");
+  } catch (error) {
+    console.error("Error using checklist:", error);
+    alert(error.response?.data?.message || "Network error. Please try again.");
+  }
+};
   // Alternative handleFavorite using XMLHttpRequest as fallback
   const handleFavoriteXHR = async (checklist) => {
     console.log("Using XMLHttpRequest fallback");
@@ -172,7 +131,7 @@ export default function ChecklistDashboard() {
       const xhr = new XMLHttpRequest();
       xhr.open(
         "POST",
-        `http://127.0.0.1:8000/api/v1/favorites/${checklist.id}`
+        `http://172.20.10.9:8000/api/v1/favorites/${checklist.id}`
       );
       xhr.setRequestHeader("Authorization", `Bearer ${token}`);
       xhr.setRequestHeader("Content-Type", "application/json");
@@ -225,63 +184,37 @@ export default function ChecklistDashboard() {
   }, [searchTerm]);
 
   const fetchPublicChecklists = async () => {
-    try {
-      setLoading(true);
-      setError(null);
+  try {
+    setLoading(true);
+    setError(null);
 
-      const response = await fetch(
-        `http://127.0.0.1:8000/api/v1/checklists/public`
-      );
-
-      if (!response.ok) {
-        throw new Error("Failed to fetch checklists");
-      }
-
-      const data = await response.json();
-      setChecklists(data.checklists || []);
-    } catch (error) {
-      console.error("Error fetching checklists:", error);
-      setError(error.message);
-    } finally {
-      setLoading(false);
-    }
-  };
-
+    const response = await api.get('/checklists/public');
+    setChecklists(response.data.checklists || []);
+  } catch (error) {
+    console.error("Error fetching checklists:", error);
+    setError(error.response?.data?.message || error.message);
+  } finally {
+    setLoading(false);
+  }
+};
   const handleSearch = async () => {
-    if (!searchTerm.trim()) {
-      setSearchResults([]);
-      setIsSearching(false);
-      return;
-    }
+  if (!searchTerm.trim()) {
+    setSearchResults([]);
+    setIsSearching(false);
+    return;
+  }
 
-    try {
-      setIsSearching(true);
-
-      const headers = {};
-      if (isAuthenticated && token) {
-        headers["Authorization"] = `Bearer ${token}`;
-      }
-
-      const response = await fetch(
-        `http://127.0.0.1:8000/api/v1/checklists/search?search=${encodeURIComponent(
-          searchTerm
-        )}`,
-        { headers }
-      );
-
-      if (!response.ok) {
-        throw new Error("Search failed");
-      }
-
-      const data = await response.json();
-      setSearchResults(data.checklists || []);
-    } catch (error) {
-      console.error("Error searching checklists:", error);
-      setSearchResults([]);
-    } finally {
-      setIsSearching(false);
-    }
-  };
+  try {
+    setIsSearching(true);
+    const response = await api.get(`/checklists/search?search=${encodeURIComponent(searchTerm)}`);
+    setSearchResults(response.data.checklists || []);
+  } catch (error) {
+    console.error("Error searching checklists:", error);
+    setSearchResults([]);
+  } finally {
+    setIsSearching(false);
+  }
+};
 
   const handleAuthAction = (action) => {
     if (!isAuthenticated) {
@@ -299,27 +232,18 @@ export default function ChecklistDashboard() {
 
   // Add this function to fetch initial favorite states
   const fetchFavoriteStates = async () => {
-    if (!isAuthenticated) return;
+  if (!isAuthenticated) return;
 
-    try {
-      const response = await fetch("http://127.0.0.1:8000/api/v1/favorites", {
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
-      });
-
-      if (response.ok) {
-        const data = await response.json();
-        // Access the favorites array from the response data
-        const favoriteIds = new Set(
-          data.favorites.map((fav) => fav.checklist_id)
-        );
-        setFavorites(favoriteIds);
-      }
-    } catch (error) {
-      console.error("Error fetching favorites:", error);
-    }
-  };
+  try {
+    const response = await api.get('/favorites');
+    const favoriteIds = new Set(
+      response.data.favorites.map((fav) => fav.checklist_id)
+    );
+    setFavorites(favoriteIds);
+  } catch (error) {
+    console.error("Error fetching favorites:", error);
+  }
+};
 
   // Add this to your useEffect
   useEffect(() => {
@@ -329,110 +253,64 @@ export default function ChecklistDashboard() {
   }, [isAuthenticated]);
 
   const handleFavorite = async (checklist) => {
-    if (!handleAuthAction("favorite")) return;
+  if (!handleAuthAction("favorite")) return;
 
-    // Check if already favorited
-    if (favorites.has(checklist.id)) {
-      console.log("Already favorited, attempting to remove...");
-      return handleRemoveFavorite(checklist);
+  // Check if already favorited
+  if (favorites.has(checklist.id)) {
+    console.log("Already favorited, attempting to remove...");
+    return handleRemoveFavorite(checklist);
+  }
+
+  try {
+    console.log("Adding to favorites:", checklist.id);
+    const response = await api.post(`/favorites/${checklist.id}`);
+    
+    console.log("Added to favorites successfully:", response.data);
+    setFavorites((prev) => new Set([...prev, checklist.id]));
+    
+    if (response.data.message) {
+      console.log(response.data.message);
     }
-
-    try {
-      console.log("Adding to favorites:", checklist.id);
-
-      const response = await fetch(
-        `http://127.0.0.1:8000/api/v1/favorites/${checklist.id}`,
-        {
-          method: "POST",
-          headers: {
-            Authorization: `Bearer ${token}`,
-            "Content-Type": "application/json",
-          },
-        }
-      );
-
-      const responseText = await response.text();
-      console.log("Response:", { status: response.status, text: responseText });
-
-      if (response.ok) {
-        const data = JSON.parse(responseText);
-        console.log("Added to favorites successfully:", data);
+  } catch (error) {
+    console.error("Failed to add to favorites:", error);
+    
+    if (error.response?.status === 403) {
+      const errorData = error.response.data;
+      if (errorData.error === "Invalid checklist") {
+        alert("This checklist cannot be added to favorites. It may be private or no longer available.");
+      } else if (errorData.error === "Already favorited") {
         setFavorites((prev) => new Set([...prev, checklist.id]));
-
-        // Show success message
-        if (data.message) {
-          console.log(data.message);
-        }
+        console.log("Checklist was already favorited, updating local state");
       } else {
-        const errorData = JSON.parse(responseText);
-        console.error("Failed to add to favorites:", errorData);
-
-        // Handle specific error cases
-        if (response.status === 403) {
-          if (errorData.error === "Invalid checklist") {
-            alert(
-              "This checklist cannot be added to favorites. It may be private or no longer available."
-            );
-          } else if (errorData.error === "Already favorited") {
-            // Update local state to reflect server state
-            setFavorites((prev) => new Set([...prev, checklist.id]));
-            console.log(
-              "Checklist was already favorited, updating local state"
-            );
-          } else {
-            alert(
-              "You don't have permission to add this checklist to favorites."
-            );
-          }
-        } else if (response.status === 401) {
-          alert("Please log in again to add favorites.");
-        } else if (response.status === 404) {
-          alert("This checklist is no longer available.");
-        } else {
-          alert(
-            `Failed to add to favorites: ${errorData.error || "Unknown error"}`
-          );
-        }
+        alert("You don't have permission to add this checklist to favorites.");
       }
-    } catch (error) {
-      console.error("Network error:", error);
-      alert("Network error. Please check your connection and try again.");
+    } else if (error.response?.status === 401) {
+      alert("Please log in again to add favorites.");
+    } else if (error.response?.status === 404) {
+      alert("This checklist is no longer available.");
+    } else {
+      alert(`Failed to add to favorites: ${error.response?.data?.error || "Unknown error"}`);
     }
-  };
+  }
+};
 
   // Add function to remove from favorites
   const handleRemoveFavorite = async (checklist) => {
-    try {
-      console.log("Removing from favorites:", checklist.id);
-
-      const response = await fetch(
-        `http://127.0.0.1:8000/api/v1/favorites/${checklist.id}`,
-        {
-          method: "DELETE",
-          headers: {
-            Authorization: `Bearer ${token}`,
-            "Content-Type": "application/json",
-          },
-        }
-      );
-
-      if (response.ok) {
-        console.log("Removed from favorites successfully");
-        setFavorites((prev) => {
-          const newFavorites = new Set(prev);
-          newFavorites.delete(checklist.id);
-          return newFavorites;
-        });
-      } else {
-        const errorData = await response.json();
-        console.error("Failed to remove from favorites:", errorData);
-        alert("Failed to remove from favorites. Please try again.");
-      }
-    } catch (error) {
-      console.error("Error removing from favorites:", error);
-      alert("Network error. Please try again.");
-    }
-  };
+  try {
+    console.log("Removing from favorites:", checklist.id);
+    await api.delete(`/favorites/${checklist.id}`);
+    
+    console.log("Removed from favorites successfully");
+    setFavorites((prev) => {
+      const newFavorites = new Set(prev);
+      newFavorites.delete(checklist.id);
+      return newFavorites;
+    });
+  } catch (error) {
+    console.error("Failed to remove from favorites:", error);
+    alert("Failed to remove from favorites. Please try again.");
+  }
+};
 
   // Alternative approach - try different API endpoint structure
   const handleFavoriteAlternative = async (checklist) => {
@@ -442,7 +320,7 @@ export default function ChecklistDashboard() {
       console.log("Trying alternative API endpoint...");
 
       // Try POST to /favorites with checklist_id in body
-      const response = await fetch(`http://127.0.0.1:8000/api/v1/favorites`, {
+      const response = await fetch(`http://172.20.10.9:8000/api/v1/favorites`, {
         method: "POST",
         headers: {
           Authorization: `Bearer ${token}`,
@@ -478,53 +356,32 @@ export default function ChecklistDashboard() {
 
   // Updated handleShare function with modal
   const handleShare = async (checklist) => {
-    if (!handleAuthAction("share")) return;
+  if (!handleAuthAction("share")) return;
 
-    try {
-      console.log("Generating share link for checklist:", checklist.id);
-      setIsGeneratingShareLink(true);
-      setCurrentSharingChecklist(checklist);
+  try {
+    console.log("Generating share link for checklist:", checklist.id);
+    setIsGeneratingShareLink(true);
+    setCurrentSharingChecklist(checklist);
 
-      const response = await fetch(
-        `http://127.0.0.1:8000/api/v1/checklists/${checklist.id}/share`,
-        {
-          method: "POST",
-          headers: {
-            Authorization: `Bearer ${token}`,
-            "Content-Type": "application/json",
-          },
-        }
-      );
-
-      const responseData = await response.json();
-      console.log("Share response:", responseData);
-
-      if (response.ok) {
-        setShareUrl(responseData.url);
-        setShowShareModal(true);
-      } else {
-        console.error("Failed to generate share link:", responseData);
-
-        // Handle different error cases
-        if (response.status === 403) {
-          alert("You can only share your own checklists.");
-        } else if (response.status === 404) {
-          alert("Checklist not found.");
-        } else {
-          alert(
-            `Failed to generate share link: ${
-              responseData.error || "Unknown error"
-            }`
-          );
-        }
-      }
-    } catch (error) {
-      console.error("Error generating share link:", error);
-      alert("Network error. Please check your connection and try again.");
-    } finally {
-      setIsGeneratingShareLink(false);
+    const response = await api.post(`/checklists/${checklist.id}/share`);
+    
+    console.log("Share response:", response.data);
+    setShareUrl(response.data.url);
+    setShowShareModal(true);
+  } catch (error) {
+    console.error("Failed to generate share link:", error);
+    
+    if (error.response?.status === 403) {
+      alert("You can only share your own checklists.");
+    } else if (error.response?.status === 404) {
+      alert("Checklist not found.");
+    } else {
+      alert(`Failed to generate share link: ${error.response?.data?.error || "Unknown error"}`);
     }
-  };
+  } finally {
+    setIsGeneratingShareLink(false);
+  }
+};
 
   // Copy share link to clipboard
   const copyShareLink = () => {

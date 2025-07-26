@@ -23,6 +23,8 @@ import AdminLayout from "./layouts/AdminLayout";
 import AdminSidebar from "./components/AdminSidebar";
 import ForgotPassword from "./pages/ForgotPassword";
 import ResetPassword from "./pages/ResetPassword";
+import MyUsedChecklists from "./pages/MyUsedChecklists";
+import UsedChecklistDetail from "./pages/UsedChecklistDetail";
 
 function App() {
   return (
@@ -32,7 +34,7 @@ function App() {
         <AuthProvider>
           <Routes>
             <Route path="/" element={<Hero />} />
-            <Route path="/dashboard" element={<Dashboard />} />
+            <Route path="/Home" element={<Dashboard />} />
 
             {/* Admin Routes */}
             <Route path="/admin" element={<AdminLayout />}>
@@ -67,10 +69,11 @@ function App() {
               path="/edit-checklist/:checklistId"
               element={<ChecklistCreationForm />}
             />
+            <Route path="/my-used-checklists" element={<MyUsedChecklists />} />
             <Route path="/favoris" element={<Favorites />} />
             <Route path="/checklist/:id" element={<ChecklistDetail />} />
             <Route path="/profile" element={<Profile />} />
-
+    <Route path="/used-checklist/:id" element={<UsedChecklistDetail />} />
             {/* Moderator Routes */}
             <Route
               path="/public-checklists"

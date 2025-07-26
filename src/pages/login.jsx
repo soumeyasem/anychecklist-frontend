@@ -54,7 +54,7 @@ const Login = () => {
       if (result.user?.role === "admin") {
         navigate("/admin/stats");
       } else {
-        navigate("/dashboard");
+        navigate("/Home");
       }
     } catch (err) {
       console.error("Unexpected error:", err);

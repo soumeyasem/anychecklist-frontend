@@ -10,7 +10,7 @@ import {
   RefreshCw,
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
-import axios from "axios";
+import api from "../axios"; // Import your configured axios instance
 
 export default function AdminStatistics() {
   const { isAuthenticated, isAdmin, token } = useAuth();
@@ -40,14 +40,7 @@ export default function AdminStatistics() {
     setError(null);
 
     try {
-      const api = axios.create({
-        baseURL: "http://127.0.0.1:8000/api/v1",
-        headers: {
-          Authorization: `Bearer ${token}`,
-          Accept: "application/json",
-        },
-      });
-
+      // Use your configured api instance instead of creating a new one
       const [
         userStats,
         checklistStats,
@@ -144,41 +137,41 @@ export default function AdminStatistics() {
     );
   };
 
-  // User Growth Chart (fixed version from your page)
-// User Growth Chart (fixed bar heights)
-const UserGrowthChart = ({ growth }) => {
-  const maxUsers = Math.max(...growth.map(g => g.users));
-  
-  return (
-    <div className="bg-white p-4 rounded-lg shadow-md">
-      <h3 className="text-lg font-semibold mb-4 flex items-center">
-        <BarChart2 size={20} className="mr-2 text-gray-600" /> 
-        User Growth
-      </h3>
-      <div className="flex items-end h-44 gap-2">
-        {growth.map((point, index) => {
-          const heightPercentage = (point.users / maxUsers) * 100;
-          return (
-            <div 
-              key={index} 
-              className="flex-1 bg-purple-300 hover:bg-purple-400 transition-all rounded-t-sm"
-              style={{ height: `${heightPercentage}%` }}
-              title={`${point.month}: ${point.users} users`}
-            >
-              {/* Optional: Show value on hover or always */}
-              <div className="text-xs text-center text-white font-medium pt-1 opacity-0 hover:opacity-100 transition-opacity">
-                {point.users}
+  // User Growth Chart (fixed bar heights)
+  const UserGrowthChart = ({ growth }) => {
+    const maxUsers = Math.max(...growth.map(g => g.users));
+    
+    return (
+      <div className="bg-white p-4 rounded-lg shadow-md">
+        <h3 className="text-lg font-semibold mb-4 flex items-center">
+          <BarChart2 size={20} className="mr-2 text-gray-600" /> 
+          User Growth
+        </h3>
+        <div className="flex items-end h-44 gap-2">
+          {growth.map((point, index) => {
+            const heightPercentage = (point.users / maxUsers) * 100;
+            return (
+              <div 
+                key={index} 
+                className="flex-1 bg-purple-300 hover:bg-purple-400 transition-all rounded-t-sm"
+                style={{ height: `${heightPercentage}%` }}
+                title={`${point.month}: ${point.users} users`}
+              >
+                {/* Optional: Show value on hover or always */}
+                <div className="text-xs text-center text-white font-medium pt-1 opacity-0 hover:opacity-100 transition-opacity">
+                  {point.users}
+                </div>
               </div>
-            </div>
-          );
-        })}
+            );
+          })}
+        </div>
+        <div className="flex justify-between text-xs text-gray-500 mt-2">
+          {growth.map(point => <span key={point.month}>{point.month}</span>)}
+        </div>
       </div>
-      <div className="flex justify-between text-xs text-gray-500 mt-2">
-        {growth.map(point => <span key={point.month}>{point.month}</span>)}
-      </div>
-    </div>
-  );
-};
+    );
+  };
+
   if (!isAuthenticated || !isAdmin()) {
     return (
       <div className="flex items-center justify-center min-h-screen bg-gray-50">

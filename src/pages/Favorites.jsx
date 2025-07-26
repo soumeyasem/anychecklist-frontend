@@ -1,10 +1,10 @@
-
 import React, { useState, useEffect } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import Navbar from "./navbar";
 import Footer from "./footer";
 import { Heart, Share2, Search } from "lucide-react";
+import api from "../axios";
 
 const Favorites = () => {
   const { isAuthenticated } = useAuth();
@@ -20,81 +20,49 @@ const Favorites = () => {
     }
     fetchFavorites();
   }, [isAuthenticated, navigate]);
-const fetchFavorites = async () => {
-  setIsLoading(true);
-  try {
-    const token = localStorage.getItem("token");
 
-    const response = await fetch("http://127.0.0.1:8000/api/v1/favorites", {
-      headers: {
-        "Authorization": `Bearer ${token}`,
-        "Accept": "application/json",
-      },
-    });
+  const fetchFavorites = async () => {
+    setIsLoading(true);
+    try {
+      const response = await api.get("/favorites");
+      
+      console.log("API Response:", response.data);
+      console.log("Data type:", typeof response.data);
+      console.log("Is array:", Array.isArray(response.data));
 
-    if (!response.ok) {
-      throw new Error("Failed to fetch favorites");
-    }
-
-    const data = await response.json();
-    
-    // Add debugging to see what the API returns
-    console.log("API Response:", data);
-    console.log("Data type:", typeof data);
-    console.log("Is array:", Array.isArray(data));
-
-    // Handle different response structures
-    let checklists = [];
-    
-    if (Array.isArray(data)) {
-      // If data is already an array
-      checklists = data.map((fav) => fav.checklist ?? fav);
-    } else if (data && typeof data === 'object') {
-      // If data is an object, check for common array properties
-      if (Array.isArray(data.data)) {
-        checklists = data.data.map((fav) => fav.checklist ?? fav);
-      } else if (Array.isArray(data.favorites)) {
-        checklists = data.favorites.map((fav) => fav.checklist ?? fav);
-      } else if (Array.isArray(data.results)) {
-        checklists = data.results.map((fav) => fav.checklist ?? fav);
+      let checklists = [];
+      
+      if (Array.isArray(response.data)) {
+        checklists = response.data.map((fav) => fav.checklist ?? fav);
+      } else if (response.data && typeof response.data === 'object') {
+        if (Array.isArray(response.data.data)) {
+          checklists = response.data.data.map((fav) => fav.checklist ?? fav);
+        } else if (Array.isArray(response.data.favorites)) {
+          checklists = response.data.favorites.map((fav) => fav.checklist ?? fav);
+        } else if (Array.isArray(response.data.results)) {
+          checklists = response.data.results.map((fav) => fav.checklist ?? fav);
+        } else {
+          checklists = [response.data.checklist ?? response.data];
+        }
       } else {
-        // If it's a single object, wrap it in an array
-        checklists = [data.checklist ?? data];
+        checklists = [];
       }
-    } else {
-      // Fallback to empty array
-      checklists = [];
+      
+      setFavoriteChecklists(checklists);
+    } catch (error) {
+      console.error("Error fetching favorites:", error);
+      setFavoriteChecklists([]);
+    } finally {
+      setIsLoading(false);
     }
-    
-    setFavoriteChecklists(checklists);
-  } catch (error) {
-    console.error("Error fetching favorites:", error);
-    // Set empty array on error to prevent further issues
-    setFavoriteChecklists([]);
-  } finally {
-    setIsLoading(false);
-  }
-};
+  };
 
   const handleUnfavorite = async (checklist, e) => {
     e.preventDefault();
     e.stopPropagation();
 
     try {
-      const token = localStorage.getItem("token");
-
-      const response = await fetch(`http://127.0.0.1:8000/api/v1/favorites/${checklist.id}`, {
-        method: "DELETE",
-        headers: {
-          "Authorization": `Bearer ${token}`,
-          "Accept": "application/json",
-        },
-      });
-
-      if (!response.ok) {
-        throw new Error("Failed to unfavorite");
-      }
-
+      await api.delete(`/favorites/${checklist.id}`);
       setFavoriteChecklists((prev) =>
         prev.filter((item) => item.id !== checklist.id)
       );
@@ -217,7 +185,7 @@ const fetchFavorites = async () => {
                 : "Checklists you mark as favorite will appear here."}
             </p>
             <Link
-              to="/dashboard"
+              to="/Home"
               className="bg-purple-400 hover:bg-purple-500 text-white px-4 py-2 rounded-md inline-flex items-center gap-2 mx-auto"
             >
               Browse Checklists

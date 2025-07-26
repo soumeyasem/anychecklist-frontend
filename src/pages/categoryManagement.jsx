@@ -11,8 +11,7 @@ import {
 } from "lucide-react";
 
 import { useAuth } from "../context/AuthContext";
-import axios from "axios";
-
+import api from "../axios";
 
 export default function CategoryManagement() {
   const { isAuthenticated, isAdmin, token } = useAuth();
@@ -31,13 +30,6 @@ export default function CategoryManagement() {
   };
 
   // Create axios instance with auth headers
-  const api = axios.create({
-    baseURL: 'http://127.0.0.1:8000/api/v1',
-    headers: {
-      'Authorization': `Bearer ${token}`,
-      'Accept': 'application/json',
-    }
-  });
 
   // Fetch categories from API
   const fetchCategories = async () => {
@@ -45,7 +37,7 @@ export default function CategoryManagement() {
     setError(null);
 
     try {
-      const response = await api.get('/categories');
+      const response = await api.get("/categories");
       setCategories(response.data.categories);
     } catch (error) {
       console.error("Error fetching categories:", error);
@@ -76,11 +68,14 @@ export default function CategoryManagement() {
     try {
       if (editingCategoryId) {
         // Update existing category
-        const response = await api.put(`/categories/${editingCategoryId}`, formData);
+        const response = await api.put(
+          `/categories/${editingCategoryId}`,
+          formData
+        );
         showNotification("Category updated successfully");
       } else {
         // Create new category
-        const response = await api.post('/categories', formData);
+        const response = await api.post("/categories", formData);
         showNotification("Category created successfully");
       }
 
@@ -90,7 +85,10 @@ export default function CategoryManagement() {
       fetchCategories();
     } catch (error) {
       console.error("Error saving category:", error);
-      showNotification(error.response?.data?.message || "Error saving category", "error");
+      showNotification(
+        error.response?.data?.message || "Error saving category",
+        "error"
+      );
     }
   };
 
@@ -121,7 +119,10 @@ export default function CategoryManagement() {
       fetchCategories();
     } catch (error) {
       console.error("Error deleting category:", error);
-      showNotification(error.response?.data?.message || "Error deleting category", "error");
+      showNotification(
+        error.response?.data?.message || "Error deleting category",
+        "error"
+      );
     }
   };
 
@@ -139,22 +140,18 @@ export default function CategoryManagement() {
   if (!isAuthenticated || !isAdmin()) {
     return (
       <div className="min-h-screen flex flex-col bg-gray-50 text-gray-800">
-       
         <main className="max-w-4xl mx-auto w-full p-4 flex-grow">
           <div className="bg-red-100 text-red-700 p-4 rounded-md text-center">
             You must be logged in as an admin to access this page.
           </div>
         </main>
-      
       </div>
     );
   }
 
   return (
     <div className="min-h-screen flex flex-col bg-gray-50 text-gray-800">
-      
       <div className="flex-1 flex">
-        
         <main className="flex-1 p-6 overflow-auto">
           {/* Notification */}
           {notification && (
@@ -293,7 +290,10 @@ export default function CategoryManagement() {
               </div>
             ) : error ? (
               <div className="p-4 text-center">
-                <AlertTriangle size={24} className="mx-auto mb-2 text-red-500" />
+                <AlertTriangle
+                  size={24}
+                  className="mx-auto mb-2 text-red-500"
+                />
                 <p className="text-red-500">{error}</p>
               </div>
             ) : filteredCategories.length === 0 ? (
@@ -364,8 +364,6 @@ export default function CategoryManagement() {
             </div>
           </div>
         </main>
-
-        
       </div>
     </div>
   );

@@ -10,10 +10,10 @@ import {
   Check,
   Eye,
 } from "lucide-react";
-import axios from "axios";
+import api from "../axios";
 
 export default function ModeratorChecklists() {
-  const { isAuthenticated, user, token } = useAuth();
+  const { isAuthenticated, user } = useAuth();
   const navigate = useNavigate();
   const [reportedChecklists, setReportedChecklists] = useState([]);
   const [approvedChecklists, setApprovedChecklists] = useState([]);
@@ -31,23 +31,19 @@ export default function ModeratorChecklists() {
     }
 
     if (user?.role !== "admin" && user?.role !== "moderator") {
-      navigate("/dashboard");
+      navigate("/Home");
       return;
     }
 
     fetchData();
-  }, [isAuthenticated, user, navigate, token, currentPage]);
+  }, [isAuthenticated, user, navigate, currentPage]);
 
   async function fetchData() {
     setLoading(true);
     try {
       const [reportedResponse, approvedResponse] = await Promise.all([
-        axios.get(`http://127.0.0.1:8000/api/v1/moderation/reported?page=${currentPage}`, {
-          headers: { Authorization: `Bearer ${token}` }
-        }),
-        axios.get(`http://127.0.0.1:8000/api/v1/moderation/approved?page=${currentPage}`, {
-          headers: { Authorization: `Bearer ${token}` }
-        })
+        api.get(`/moderation/reported?page=${currentPage}`),
+        api.get(`/moderation/approved?page=${currentPage}`)
       ]);
 
       // Handle reported checklists response
@@ -94,10 +90,6 @@ export default function ModeratorChecklists() {
     }
   }
 
-
-
-  // ... rest of your component code remains the same ...
-
   const filteredReported = reportedChecklists.filter((item) =>
     item.title.toLowerCase().includes(searchTerm.toLowerCase())
   );
@@ -108,11 +100,7 @@ export default function ModeratorChecklists() {
 
   const handleKeep = async (checklist) => {
     try {
-      await axios.put(
-        `http://127.0.0.1:8000/api/v1/moderation/checklists/${checklist.id}/approve`,
-        {},
-        { headers: { Authorization: `Bearer ${token}` } }
-      );
+      await api.put(`/moderation/checklists/${checklist.id}/approve`);
       setReportedChecklists(prev => prev.filter(item => item.id !== checklist.id));
       // Add to approved list
       setApprovedChecklists(prev => [{
@@ -122,21 +110,18 @@ export default function ModeratorChecklists() {
       }, ...prev]);
     } catch (error) {
       console.error("Failed to approve:", error);
-      alert("Failed to approve checklist. Please try again.");
+      alert(error.response?.data?.message || "Failed to approve checklist. Please try again.");
     }
   };
 
   const handleRemove = async (checklist) => {
     if (window.confirm("Are you sure you want to reject and remove this checklist?")) {
       try {
-        await axios.delete(
-          `http://127.0.0.1:8000/api/v1/moderation/checklists/${checklist.id}`,
-          { headers: { Authorization: `Bearer ${token}` } }
-        );
+        await api.delete(`/moderation/checklists/${checklist.id}`);
         setReportedChecklists(prev => prev.filter(item => item.id !== checklist.id));
       } catch (error) {
         console.error("Failed to reject:", error);
-        alert("Failed to reject checklist. Please try again.");
+        alert(error.response?.data?.message || "Failed to reject checklist. Please try again.");
       }
     }
   };

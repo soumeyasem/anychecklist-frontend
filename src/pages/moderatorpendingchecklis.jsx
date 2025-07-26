@@ -3,6 +3,7 @@ import { useAuth } from "../context/AuthContext";
 import { useNavigate } from "react-router-dom";
 import Navbar from "./navbar";
 import Footer from "./footer";
+import api from "../axios";
 import { Search, Check, X, Clock, Eye } from "lucide-react";
 
 export default function ModeratorPendingChecklists() {
@@ -13,7 +14,6 @@ export default function ModeratorPendingChecklists() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    // Redirect if not authenticated or not a moderator
     if (!isAuthenticated) {
       navigate("/login");
       return;
@@ -23,28 +23,14 @@ export default function ModeratorPendingChecklists() {
       user?.email !== "moderator@gmail.com" &&
       user?.email !== "admin@gmail.com"
     ) {
-      navigate("/dashboard");
+      navigate("/Home");
       return;
     }
 
     async function fetchData() {
       try {
-        // In a real app, you would fetch from your API
-        const response = await fetch(
-          "https://jsonplaceholder.typicode.com/todos"
-        );
-        const data = await response.json();
-        // Simulate pending checklists with some sample data
-        const pendingData = data.slice(20, 35).map((item) => ({
-          ...item,
-          status: "pending",
-          author: "User" + Math.floor(Math.random() * 1000),
-          submissionDate: randomDate(new Date(2023, 0, 1), new Date()),
-          category: ["Travel", "Work", "Personal", "Study", "Health"][
-            Math.floor(Math.random() * 5)
-          ],
-        }));
-        setChecklists(pendingData);
+        const response = await api.get("/moderator/pending-checklists");
+        setChecklists(response.data);
         setLoading(false);
       } catch (error) {
         console.error("Error fetching checklists:", error);
@@ -55,36 +41,31 @@ export default function ModeratorPendingChecklists() {
     fetchData();
   }, [isAuthenticated, user, navigate]);
 
-  // Helper function to generate random dates
-  function randomDate(start, end) {
-    return new Date(
-      start.getTime() + Math.random() * (end.getTime() - start.getTime())
-    );
-  }
-
   const filteredChecklists = checklists.filter((item) =>
     item.title.toLowerCase().includes(searchTerm.toLowerCase())
   );
 
-  const handleApprove = (checklist) => {
-    // In a real app, this would approve the checklist and update the database
-    console.log("Approving:", checklist);
-    // Update local state to simulate approval
-    setChecklists(checklists.filter((item) => item.id !== checklist.id));
+  const handleApprove = async (checklist) => {
+    try {
+      await api.put(`/moderator/pending-checklists/${checklist.id}/approve`);
+      setChecklists(checklists.filter((item) => item.id !== checklist.id));
+    } catch (error) {
+      console.error("Error approving checklist:", error);
+    }
   };
 
-  const handleReject = (checklist) => {
-    // In a real app, this would reject the checklist with optional feedback
+  const handleReject = async (checklist) => {
     if (window.confirm("Êtes-vous sûr de vouloir rejeter cette checklist?")) {
-      console.log("Rejecting:", checklist);
-      // Update local state to simulate rejection
-      setChecklists(checklists.filter((item) => item.id !== checklist.id));
+      try {
+        await api.put(`/moderator/pending-checklists/${checklist.id}/reject`);
+        setChecklists(checklists.filter((item) => item.id !== checklist.id));
+      } catch (error) {
+        console.error("Error rejecting checklist:", error);
+      }
     }
   };
 
   const handleView = (checklist) => {
-    // In a real app, this would navigate to a detailed view page
-    console.log("Viewing details:", checklist);
     navigate(`/moderator/review-checklist/${checklist.id}`);
   };
 
@@ -206,7 +187,7 @@ export default function ModeratorPendingChecklists() {
         )}
       </div>
 
-       
+      <Footer />
     </div>
   );
 }

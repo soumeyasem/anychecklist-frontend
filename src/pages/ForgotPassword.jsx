@@ -1,6 +1,6 @@
 import { useState } from "react";
-import axios from "axios";
 import { useNavigate, Link } from "react-router-dom";
+import api from "../axios";
 
 function ForgotPassword() {
   const [email, setEmail] = useState("");
@@ -17,30 +17,18 @@ function ForgotPassword() {
     
     try {
       console.log("Sending password reset request for email:", email);
-      const response = await axios.post(
-        "http://127.0.0.1:8000/api/v1/forgot-password",
-        { email },
-        {
-          headers: {
-            "Content-Type": "application/json",
-            "Accept": "application/json"
-          }
-        }
-      );
+      const response = await api.post("/forgot-password", { email });
       console.log("Response from password reset request:", response.data);
       setMessage(response.data.message || "Password reset link sent. Please check your email.");
       
-      // Redirect to login page after 3 seconds
       setTimeout(() => {
         navigate("/login");
       }, 3000);
       
     } catch (error) {
       if (error.response) {
-        // Server responded with error status
         setError(error.response.data.message || "Failed to send reset link");
       } else {
-        // Network error
         setError("Network error. Please try again.");
       }
     } finally {

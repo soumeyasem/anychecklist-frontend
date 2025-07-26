@@ -7,7 +7,7 @@ const NotFound = () => {
   return (
     <div className="min-h-screen flex flex-col items-center justify-center text-center px-4">
       <button 
-              onClick={() => Navigate(isAuthenticated ? "/dashboard" : "/")}
+              onClick={() => Navigate(isAuthenticated ? "/Home" : "/")}
               className="absolute left-4 top-4 p-2 rounded-full hover:bg-gray-100"
             >
               <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6 text-gray-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -19,7 +19,7 @@ const NotFound = () => {
         Oups! Cette page n'existe pas.
       </p>
       <Link
-        to={isAuthenticated ? "/dashboard" : "/"}
+        to={isAuthenticated ? "/Home" : "/"}
         className="bg-purple-400 hover:bg-purple-500 text-white px-4 py-2 rounded-full transition duration-300"
       >
         {isAuthenticated ? "Retour au tableau de bord" : "Retour à l'accueil"}

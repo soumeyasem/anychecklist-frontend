@@ -3,6 +3,7 @@ import { useAuth } from "../context/AuthContext";
 import { useNavigate } from "react-router-dom";
 import Navbar from "./navbar";
 import Footer from "./footer";
+import api from "../axios";
 import {
   Search,
   Flag,
@@ -20,7 +21,6 @@ export default function ModeratorPublicChecklists() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    // Redirect if not authenticated or not a moderator
     if (!isAuthenticated) {
       navigate("/login");
       return;
@@ -30,26 +30,14 @@ export default function ModeratorPublicChecklists() {
       user?.email !== "moderator@gmail.com" &&
       user?.email !== "admin@gmail.com"
     ) {
-      navigate("/dashboard");
+      navigate("/Home");
       return;
     }
 
     async function fetchData() {
       try {
-        // In a real app, you would fetch from your API
-        const response = await fetch(
-          "https://jsonplaceholder.typicode.com/todos"
-        );
-        const data = await response.json();
-        // Simulate public checklists with some sample data
-        const publicData = data.slice(0, 15).map((item) => ({
-          ...item,
-          isPublic: true,
-          author: "User" + Math.floor(Math.random() * 1000),
-          publishDate: randomDate(new Date(2023, 0, 1), new Date()),
-          viewCount: Math.floor(Math.random() * 1000),
-        }));
-        setChecklists(publicData);
+        const response = await api.get("/moderator/public-checklists");
+        setChecklists(response.data);
         setLoading(false);
       } catch (error) {
         console.error("Error fetching checklists:", error);
@@ -60,33 +48,26 @@ export default function ModeratorPublicChecklists() {
     fetchData();
   }, [isAuthenticated, user, navigate]);
 
-  // Helper function to generate random dates
-  function randomDate(start, end) {
-    return new Date(
-      start.getTime() + Math.random() * (end.getTime() - start.getTime())
-    );
-  }
-
   const filteredChecklists = checklists.filter((item) =>
     item.title.toLowerCase().includes(searchTerm.toLowerCase())
   );
 
   const handleReview = (checklist) => {
-    // In a real app, this would navigate to a detailed review page
-    console.log("Reviewing:", checklist);
     navigate(`/moderator/review-checklist/${checklist.id}`);
   };
 
-  const handleRemove = (checklist) => {
-    // In a real app, this would show a confirmation dialog and then remove from public
+  const handleRemove = async (checklist) => {
     if (
       window.confirm(
         "Êtes-vous sûr de vouloir supprimer cette checklist publique?"
       )
     ) {
-      console.log("Removing from public:", checklist);
-      // Update local state to simulate removal
-      setChecklists(checklists.filter((item) => item.id !== checklist.id));
+      try {
+        await api.delete(`/moderator/public-checklists/${checklist.id}`);
+        setChecklists(checklists.filter((item) => item.id !== checklist.id));
+      } catch (error) {
+        console.error("Error removing checklist:", error);
+      }
     }
   };
 
@@ -143,7 +124,6 @@ export default function ModeratorPublicChecklists() {
                   <th className="px-4 py-3 text-left text-sm font-medium text-gray-600">
                     Date de publication
                   </th>
-
                   <th className="px-4 py-3 text-left text-sm font-medium text-gray-600">
                     Actions
                   </th>
@@ -187,7 +167,7 @@ export default function ModeratorPublicChecklists() {
         )}
       </div>
 
-       
+      <Footer />
     </div>
   );
 }

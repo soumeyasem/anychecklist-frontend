@@ -1,6 +1,6 @@
 import { useState } from "react";
-import axios from "axios";
 import { useSearchParams, Link } from "react-router-dom";
+import api from "../axios";
 
 function ResetPassword() {
   const [params] = useSearchParams();
@@ -29,25 +29,15 @@ function ResetPassword() {
         throw new Error("Please enter a valid email address");
       }
 
-      const res = await axios.post(
-        "http://127.0.0.1:8000/api/v1/reset-password",
-        {
-          token: params.get("token"),
-          email: email,
-          password,
-          password_confirmation,
-        },
-        {
-          headers: {
-            "Content-Type": "application/json",
-            "Accept": "application/json"
-          }
-        }
-      );
+      const res = await api.post("/reset-password", {
+        token: params.get("token"),
+        email: email,
+        password,
+        password_confirmation,
+      });
       
       setMessage(res.data.message || "Password reset successfully! This tab will close shortly.");
       
-      // Close the tab after 3 seconds
       setTimeout(() => {
         window.close();
       }, 3000);
@@ -64,6 +54,7 @@ function ResetPassword() {
       setIsLoading(false);
     }
   };
+
 
   return (
     <div className="min-h-screen flex flex-col bg-gradient-to-br from-purple-50 to-gray-100">

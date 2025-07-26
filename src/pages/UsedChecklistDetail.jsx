@@ -8,12 +8,14 @@ import {
   Star,
   Trash2,
   Check,
+  X
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import Navbar from "./navbar";
+import api from "../axios";
 
 export default function UsedChecklistDetail() {
-  const { isAuthenticated, user, token } = useAuth();
+  const { isAuthenticated, user } = useAuth();
   const { id } = useParams();
   const navigate = useNavigate();
 
@@ -32,127 +34,58 @@ export default function UsedChecklistDetail() {
   const [category, setCategory] = useState(null);
   const [loadingCreator, setLoadingCreator] = useState(false);
   const [loadingCategory, setLoadingCategory] = useState(false);
-  const API_BASE_URL = "http://127.0.0.1:8000/api/v1";
+  
 
-  const getAuthHeaders = () => ({
-    "Content-Type": "application/json",
-    Authorization: `Bearer ${token}`,
-  });
-
+ 
   // Fetch checklist details and progress
-  const fetchChecklistDetails = async () => {
+   const fetchChecklistDetails = async () => {
     try {
       setLoading(true);
       setError(null);
 
       // Fetch checklist details
-      const checklistResponse = await fetch(
-        `${API_BASE_URL}/checklists/${id}`,
-        {
-          headers: getAuthHeaders(),
-        }
-      );
-
-      if (!checklistResponse.ok) {
-        throw new Error("Failed to fetch checklist");
-      }
-
-      const checklistData = await checklistResponse.json();
-      setChecklist(checklistData.checklist);
+      const checklistResponse = await api.get(`/checklists/${id}`);
+      setChecklist(checklistResponse.data.checklist);
 
       // Fetch creator details if user_id exists
-      if (checklistData.checklist.user_id) {
-        fetchCreatorDetails(checklistData.checklist.user_id);
+      if (checklistResponse.data.checklist.user_id) {
+        fetchCreatorDetails(checklistResponse.data.checklist.user_id);
       }
 
       // Fetch category details if categorie_id exists
-      if (checklistData.checklist.categorie_id) {
-        fetchCategoryDetails(checklistData.checklist.categorie_id);
+      if (checklistResponse.data.checklist.categorie_id) {
+        fetchCategoryDetails(checklistResponse.data.checklist.categorie_id);
       }
 
       // Fetch items
       setItemsLoading(true);
-      const itemsResponse = await fetch(
-        `${API_BASE_URL}/checklists/${id}/items`,
-        {
-          headers: getAuthHeaders(),
-        }
-      );
-
-      if (!itemsResponse.ok) {
-        throw new Error("Failed to fetch checklist items");
-      }
-
-      const itemsData = await itemsResponse.json();
-      setChecklistItems(itemsData.items || []);
+      const itemsResponse = await api.get(`/checklists/${id}/items`);
+      setChecklistItems(itemsResponse.data.items || []);
 
       // Fetch user's progress
-      const progressResponse = await fetch(
-        `${API_BASE_URL}/checklists/${id}/progress`,
-        { headers: getAuthHeaders() }
-      );
-
-      if (progressResponse.ok) {
-        const progressData = await progressResponse.json();
-        setCompletedItems(progressData.completed_item_ids || []);
-      }
+      const progressResponse = await api.get(`/checklists/${id}/progress`);
+      setCompletedItems(progressResponse.data.completed_item_ids || []);
     } catch (error) {
       console.error("Error fetching checklist:", error);
-      setError(error.message);
+      setError(error.response?.data?.message || error.message);
     } finally {
       setLoading(false);
       setItemsLoading(false);
     }
   };
-  const fetchCreatorDetails = async (userId) => {
-  try {
-    setLoadingCreator(true);
-    const response = await fetch(`${API_BASE_URL}/users/${userId}`, {
-      headers: getAuthHeaders(),
-    });
-    
-    if (!response.ok) {
-      throw new Error(`Failed to fetch creator: ${response.status}`);
-    }
-    
-    const data = await response.json();
-    if (data.user) {
-      setCreator({
-        name: data.user.name,
-        lastName: data.user.lastName,
-        // Combine name and lastName for display
-        displayName: `${data.user.name} ${data.user.lastName}`.trim()
-      });
-    } else {
-      console.error("Unexpected response format", data);
-      setCreator({ displayName: 'Unknown creator' });
-    }
-  } catch (error) {
-    console.error("Error fetching creator:", error);
-    setCreator({ displayName: 'Unknown creator' });
-  } finally {
-    setLoadingCreator(false);
-  }
-};
-  const fetchCategoryDetails = async (categoryId) => {
+
+   const fetchCategoryDetails = async (categoryId) => {
     try {
       setLoadingCategory(true);
-      const response = await fetch(`${API_BASE_URL}/categories/${categoryId}`, {
-        headers: getAuthHeaders(),
-      });
-
-      if (response.ok) {
-        const data = await response.json();
-        setCategory(data.category);
-      }
+      const response = await api.get(`/categories/${categoryId}`);
+      setCategory(response.data.category);
     } catch (error) {
       console.error("Error fetching category details:", error);
     } finally {
       setLoadingCategory(false);
     }
   };
-  // Handle item toggle
-  const handleItemToggle = async (itemId) => {
+    const handleItemToggle = async (itemId) => {
     try {
       const isCompleted = completedItems.includes(itemId);
       const newCompletedItems = isCompleted
@@ -163,20 +96,9 @@ export default function UsedChecklistDetail() {
       setCompletedItems(newCompletedItems);
 
       // Update on server
-      const response = await fetch(
-        `${API_BASE_URL}/checklists/${id}/items/${itemId}/status`,
-        {
-          method: "PUT",
-          headers: getAuthHeaders(),
-          body: JSON.stringify({
-            is_completed: !isCompleted,
-          }),
-        }
-      );
-
-      if (!response.ok) {
-        throw new Error("Failed to update item status");
-      }
+      await api.put(`/checklists/${id}/items/${itemId}/status`, {
+        is_completed: !isCompleted,
+      });
     } catch (error) {
       console.error("Error updating item:", error);
       // Revert optimistic update
@@ -185,26 +107,15 @@ export default function UsedChecklistDetail() {
     }
   };
 
+
   // Remove checklist from user's used list
   const handleRemoveChecklist = async () => {
-    if (
-      !window.confirm(
-        "Are you sure you want to remove this checklist from your collection?"
-      )
-    ) {
+    if (!window.confirm("Are you sure you want to remove this checklist from your collection?")) {
       return;
     }
 
     try {
-      const response = await fetch(`${API_BASE_URL}/checklists/${id}/remove`, {
-        method: "DELETE",
-        headers: getAuthHeaders(),
-      });
-
-      if (!response.ok) {
-        throw new Error("Failed to remove checklist");
-      }
-
+      await api.delete(`/checklists/${id}/remove`);
       alert("Checklist removed from your collection");
       navigate("/my-used-checklists");
     } catch (error) {
@@ -228,18 +139,10 @@ export default function UsedChecklistDetail() {
     setIsSubmittingReport(true);
 
     try {
-      const response = await fetch(`${API_BASE_URL}/checklists/${id}/report`, {
-        method: "POST",
-        headers: getAuthHeaders(),
-        body: JSON.stringify({
-          reason: reportReason,
-          description: reportDescription,
-        }),
+      await api.post(`/checklists/${id}/report`, {
+        reason: reportReason,
+        description: reportDescription,
       });
-
-      if (!response.ok) {
-        throw new Error("Failed to submit report");
-      }
 
       setShowReportModal(false);
       alert("Report submitted successfully. Thank you for your feedback.");
@@ -247,12 +150,11 @@ export default function UsedChecklistDetail() {
       setReportDescription("");
     } catch (error) {
       console.error("Error submitting report:", error);
-      alert("Failed to submit your report. Please try again.");
+      alert(error.response?.data?.message || "Failed to submit your report. Please try again.");
     } finally {
       setIsSubmittingReport(false);
     }
   };
-
   // Calculate completion percentage
   const getCompletionPercentage = () => {
     if (!checklistItems.length) return 0;

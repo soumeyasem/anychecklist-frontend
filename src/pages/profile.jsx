@@ -2,7 +2,8 @@ import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { User, Edit, Save, ArrowLeft, Eye, EyeOff, Trash2, AlertTriangle } from "lucide-react";
-import axios from "axios";
+import api from "../axios";
+
 
 const Profile = () => {
   const navigate = useNavigate();
@@ -37,16 +38,9 @@ const Profile = () => {
 
       try {
         setIsLoading(true);
-        const token = localStorage.getItem("token");
-
-        const response = await axios.get("http://127.0.0.1:8000/api/v1/auth/profile", {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        });
-
-        const userData = response.data.user; // FIX: properly extract user
-
+        const response = await api.get("/auth/profile");
+        const userData = response.data.user;
+        
         const newFormData = {
           name: String(userData.name || ""),
           lastName: String(userData.lastName || ""),
@@ -71,7 +65,6 @@ const Profile = () => {
 
     fetchProfile();
   }, [isAuthenticated, navigate]);
-
   const handleChange = (e) => {
     const { id, value } = e.target;
     setForm(prevForm => ({ ...prevForm, [id]: value }));
@@ -100,36 +93,21 @@ const Profile = () => {
 
     try {
       setIsLoading(true);
-      const token = localStorage.getItem("token");
       
-      // Build payload - only include password fields if they're being changed
       const payload = {
         name: form.name.trim(),
         lastName: form.lastName.trim(),
         email: form.email.trim(),
       };
 
-      // Only add password fields if user is actually changing password
       if (form.currentPassword && form.newPassword) {
         payload.current_password = form.currentPassword;
         payload.new_password = form.newPassword;
-        payload.new_password_confirmation = form.confirmPassword; // Common Laravel validation field
+        payload.new_password_confirmation = form.confirmPassword;
       }
 
-      console.log("Sending payload:", { ...payload, current_password: payload.current_password ? '[HIDDEN]' : undefined, new_password: payload.new_password ? '[HIDDEN]' : undefined });
-
-      const response = await axios.put(
-        "http://127.0.0.1:8000/api/v1/auth/profile",
-        payload,
-        {
-          headers: {
-            Authorization: `Bearer ${token}`,
-            'Content-Type': 'application/json',
-          },
-        }
-      );
-
-      const updatedUser = response.data.user || response.data; // Handle different response formats
+      const response = await api.put("/auth/profile", payload);
+      const updatedUser = response.data.user || response.data;
       if (updateUser) updateUser(updatedUser);
 
       setSuccess("Profile updated successfully!");
@@ -183,19 +161,11 @@ const Profile = () => {
 
     try {
       setIsDeleting(true);
-      const token = localStorage.getItem("token");
+      await api.delete("/auth/deleteAccount");
 
-      await axios.delete("http://127.0.0.1:8000/api/v1/auth/deleteAccount", {
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
-      });
-
-      // Clear local storage and logout
       localStorage.removeItem("token");
       if (logout) logout();
       
-      // Redirect to login with success message
       navigate("/login", { 
         state: { message: "Account deleted successfully" } 
       });
@@ -205,7 +175,6 @@ const Profile = () => {
       setIsDeleting(false);
     }
   };
-
   if (!isAuthenticated) return null;
 
   if (isLoading && !isEditing) {
@@ -226,7 +195,7 @@ const Profile = () => {
           {/* Header */}
           <div className="flex items-center justify-between mb-6">
             <button 
-              onClick={() => navigate("/dashboard")}
+              onClick={() => navigate("/Home")}
               className="text-gray-600 hover:text-purple-400 transition-colors"
             >
               <ArrowLeft size={24} />
