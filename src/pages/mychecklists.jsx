@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { Heart, Search, Plus, Share2, Edit, Trash2, User } from "lucide-react";
+import { Heart, Search, Plus, Share2, Edit, Trash2, User , Loader2 } from "lucide-react";
 import Navbar from "./navbar";
 import Footer from "./footer";
 import { Link, useNavigate } from "react-router-dom";
@@ -19,7 +19,7 @@ export default function MyChecklists() {
   const [shareUrl, setShareUrl] = useState("");
   const [isGeneratingShareLink, setIsGeneratingShareLink] = useState(false);
   const [currentSharingChecklist, setCurrentSharingChecklist] = useState(null);
-
+  const [isLoadingFavorite, setIsLoadingFavorite] = useState(null);
   useEffect(() => {
     if (!isAuthenticated) {
       if (
@@ -68,55 +68,119 @@ export default function MyChecklists() {
     navigate("/create-checklist");
   };
 
-  const handleFavorite = async (e, checklist) => {
-    e.stopPropagation();
+ const handleFavorite = async (e, checklist) => {
+  e.stopPropagation();
+  e.preventDefault();
 
-    if (favorites.has(checklist.id)) {
-      return handleRemoveFavorite(e, checklist);
+  if (!isAuthenticated) {
+    if (window.confirm("You need to login to favorite checklists. Login now?")) {
+      navigate("/login");
     }
+    return;
+  }
 
-    try {
-      const response = await api.post(`/favorites/${checklist.id}`);
-      setFavorites((prev) => new Set([...prev, checklist.id]));
-    } catch (error) {
-      console.error("Error adding favorite:", error);
-      alert(error.response?.data?.message || "Failed to add favorite");
+  if (favorites.has(checklist.id)) {
+    return handleRemoveFavorite(e, checklist);
+  }
+
+  try {
+    setIsLoadingFavorite(checklist.id);
+    console.log("Adding to favorites:", checklist.id);
+    const response = await api.post(`/favorites/${checklist.id}`);
+
+    console.log("Added to favorites successfully:", response.data);
+    setFavorites((prev) => new Set([...prev, checklist.id]));
+
+    if (response.data.message) {
+      console.log(response.data.message);
     }
-  };
+  } catch (error) {
+    console.error("Failed to add to favorites:", error);
+
+    if (error.response?.status === 403) {
+      const errorData = error.response.data;
+      if (errorData.error === "Invalid checklist") {
+        alert(
+          "This checklist cannot be added to favorites. It may be private or no longer available."
+        );
+      } else if (errorData.error === "Already favorited") {
+        setFavorites((prev) => new Set([...prev, checklist.id]));
+        console.log("Checklist was already favorited, updating local state");
+      } else {
+        alert(
+          "You don't have permission to add this checklist to favorites."
+        );
+      }
+    } else if (error.response?.status === 401) {
+      alert("Please log in again to add favorites.");
+    } else if (error.response?.status === 404) {
+      alert("This checklist is no longer available.");
+    } else {
+      alert(
+        `Failed to add to favorites: ${
+          error.response?.data?.error || "Unknown error"
+        }`
+      );
+    }
+  } finally {
+    setIsLoadingFavorite(null);
+  }
+};
 
   const handleRemoveFavorite = async (e, checklist) => {
-    e.stopPropagation();
+  e.stopPropagation();
+  e.preventDefault();
 
-    try {
-      await api.delete(`/favorites/${checklist.id}`);
-      setFavorites((prev) => {
-        const newFavorites = new Set(prev);
-        newFavorites.delete(checklist.id);
-        return newFavorites;
-      });
-    } catch (error) {
-      console.error("Error removing favorite:", error);
-      alert("Failed to remove favorite. Please try again.");
-    }
-  };
+  try {
+    setIsLoadingFavorite(checklist.id);
+    console.log("Removing from favorites:", checklist.id);
+    await api.delete(`/favorites/${checklist.id}`);
+
+    console.log("Removed from favorites successfully");
+    setFavorites((prev) => {
+      const newFavorites = new Set(prev);
+      newFavorites.delete(checklist.id);
+      return newFavorites;
+    });
+  } catch (error) {
+    console.error("Failed to remove from favorites:", error);
+    alert("Failed to remove from favorites. Please try again.");
+  } finally {
+    setIsLoadingFavorite(null);
+  }
+};
 
   const handleShare = async (e, checklist) => {
     e.stopPropagation();
+    e.preventDefault(); // Add this to prevent Link navigation
 
     try {
       setIsGeneratingShareLink(true);
       setCurrentSharingChecklist(checklist);
+
+      console.log("Generating share link for checklist:", checklist.id); // Debug log
+
       const response = await api.post(`/checklists/${checklist.id}/share`);
-      setShareUrl(response.data.url);
-      setShowShareModal(true);
+
+      console.log("Share response:", response.data); // Debug log
+
+      if (response.data?.url) {
+        setShareUrl(response.data.url);
+        setShowShareModal(true);
+      } else {
+        throw new Error("No share URL returned from API");
+      }
     } catch (error) {
       console.error("Error generating share link:", error);
-      alert(error.response?.data?.message || "Failed to generate share link");
+      alert(
+        error.response?.data?.message ||
+          error.message ||
+          "Failed to generate share link"
+      );
     } finally {
       setIsGeneratingShareLink(false);
     }
   };
-
   const copyShareLink = () => {
     navigator.clipboard.writeText(shareUrl);
   };
@@ -231,27 +295,30 @@ export default function MyChecklists() {
                             <Share2 size={16} />
                           </button>
                           <button
-                            onClick={(e) => handleFavorite(e, checklist)}
-                            className={`transition-colors ${
-                              favorites.has(checklist.id)
-                                ? "text-purple-500"
-                                : "text-gray-400 hover:text-purple-500"
-                            }`}
-                            title={
-                              favorites.has(checklist.id)
-                                ? "Remove from favorites"
-                                : "Add to favorites"
-                            }
-                          >
-                            <Heart
-                              size={16}
-                              fill={
-                                favorites.has(checklist.id)
-                                  ? "currentColor"
-                                  : "none"
-                              }
-                            />
-                          </button>
+  onClick={(e) => handleFavorite(e, checklist)}
+  className={`transition-colors ${
+    favorites.has(checklist.id)
+      ? "text-purple-500"
+      : "text-gray-400 hover:text-purple-500"
+  }`}
+  title={
+    favorites.has(checklist.id)
+      ? "Remove from favorites"
+      : "Add to favorites"
+  }
+  disabled={isLoadingFavorite === checklist.id}
+>
+  {isLoadingFavorite === checklist.id ? (
+    <div className="animate-spin">
+      <Loader2 size={16} /> {/* Import Loader2 from lucide-react */}
+    </div>
+  ) : (
+    <Heart
+      size={16}
+      fill={favorites.has(checklist.id) ? "currentColor" : "none"}
+    />
+  )}
+</button>
                         </div>
                       </div>
                     </div>
@@ -276,7 +343,7 @@ export default function MyChecklists() {
 
       {/* Share Modal - Same design as dashboard */}
       {showShareModal && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+        <div className="fixed inset-0  backdrop-blur-sm flex items-center justify-center z-50 p-4">
           <div className="bg-white rounded-lg max-w-md w-full p-6">
             <h3 className="text-xl font-semibold mb-4">Share Checklist</h3>
 
@@ -326,8 +393,6 @@ export default function MyChecklists() {
           </div>
         </div>
       )}
-
-       
     </div>
   );
 }

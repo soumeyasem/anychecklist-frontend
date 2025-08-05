@@ -1,13 +1,21 @@
 /* eslint-disable no-unused-vars */
 import { useState, useEffect } from "react";
-import { Heart, Search, Plus, Share2, User, X } from "lucide-react";
+import {
+  Heart,
+  Search,
+  Plus,
+  Share2,
+  User,
+  X,
+  MessageSquare,
+} from "lucide-react";
 import Navbar from "./navbar";
 import Footer from "./footer";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { useParams } from "react-router-dom";
 // Add this import at the top
-import api from '../axios';
+import api from "../axios";
 export default function ChecklistDashboard() {
   const { isAuthenticated, user, token } = useAuth();
   const navigate = useNavigate();
@@ -30,8 +38,12 @@ export default function ChecklistDashboard() {
   const [categories, setCategories] = useState([]);
   const [selectedCategory, setSelectedCategory] = useState(null);
   const [isLoadingCategories, setIsLoadingCategories] = useState(false);
+  // Add these states near your other state declarations
+  const [showCommentsModal, setShowCommentsModal] = useState(false);
+  const [currentChecklistComments, setCurrentChecklistComments] = useState([]);
+  const [isLoadingComments, setIsLoadingComments] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
-const itemsPerPage = 9;
+  const itemsPerPage = 9;
   // Add these debug checks at the top of your ChecklistDashboard component
   useEffect(() => {
     console.log("=== Component Debug Info ===");
@@ -56,73 +68,90 @@ const itemsPerPage = 9;
     console.log("=== End Component Debug Info ===");
   }, []);
   useEffect(() => {
-  const fetchUsedChecklists = async () => {
-    if (!isAuthenticated) return;
+    const fetchUsedChecklists = async () => {
+      if (!isAuthenticated) return;
 
-    try {
-      const response = await api.get('/my-used-checklists');
-      setUsedChecklists(new Set(response.data.used_checklists.map((c) => c.id)));
-    } catch (error) {
-      console.error("Error fetching used checklists:", error);
-    }
-  };
+      try {
+        const response = await api.get("/my-used-checklists");
+        setUsedChecklists(
+          new Set(response.data.used_checklists.map((c) => c.id))
+        );
+      } catch (error) {
+        console.error("Error fetching used checklists:", error);
+      }
+    };
 
-  fetchUsedChecklists();
-}, [isAuthenticated, token]);
+    fetchUsedChecklists();
+  }, [isAuthenticated, token]);
   useEffect(() => {
-  const fetchCategories = async () => {
-    try {
-      setIsLoadingCategories(true);
-      const response = await api.get('/categories');
-      setCategories(response.data.categories || []);
-    } catch (error) {
-      console.error("Error fetching categories:", error);
-    } finally {
-      setIsLoadingCategories(false);
-    }
-  };
+    const fetchCategories = async () => {
+      try {
+        setIsLoadingCategories(true);
+        const response = await api.get("/categories");
+        setCategories(response.data.categories || []);
+      } catch (error) {
+        console.error("Error fetching categories:", error);
+      } finally {
+        setIsLoadingCategories(false);
+      }
+    };
 
-  fetchCategories();
-}, []);
+    fetchCategories();
+  }, []);
 
   const fetchChecklistsByCategory = async (categoryId) => {
-  try {
-    setLoading(true);
-    setError(null);
-    setSearchTerm(""); // Clear search term when selecting a category
+    try {
+      setLoading(true);
+      setError(null);
+      setSearchTerm(""); // Clear search term when selecting a category
 
-    const response = await api.get(`/categories/${categoryId}/checklists`);
-    setChecklists(response.data.checklists || []);
-    setSelectedCategory(categoryId);
-  } catch (error) {
-    console.error("Error fetching checklists by category:", error);
-    setError(error.response?.data?.message || error.message);
-  } finally {
-    setLoading(false);
-  }
-};
+      const response = await api.get(`/categories/${categoryId}/checklists`);
+      setChecklists(response.data.checklists || []);
+      setSelectedCategory(categoryId);
+    } catch (error) {
+      console.error("Error fetching checklists by category:", error);
+      setError(error.response?.data?.message || error.message);
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const clearCategoryFilter = () => {
     setSelectedCategory(null);
     fetchPublicChecklists();
   };
+  const fetchChecklistComments = async (checklistId) => {
+    try {
+      setIsLoadingComments(true);
+      const response = await api.get(`/checklists/${checklistId}/ratings`);
+      setCurrentChecklistComments(response.data.comments || []);
+      setShowCommentsModal(true);
+    } catch (error) {
+      console.error("Error fetching comments:", error);
+      alert(error.response?.data?.error || "Failed to load comments");
+    } finally {
+      setIsLoadingComments(false);
+    }
+  };
   const handleUseChecklist = async (checklist) => {
-  if (!handleAuthAction("use")) return;
+    if (!handleAuthAction("use")) return;
 
-  try {
-    console.log("Using checklist:", checklist.id);
-    const response = await api.post(`/checklists/${checklist.id}/use`);
-    
-    // Add this checklist to the used set
-    setUsedChecklists((prev) => new Set(prev).add(checklist.id));
-    
-    console.log("Checklist added to collection:", response.data);
-    alert(response.data.message || "Checklist added to your collection!");
-  } catch (error) {
-    console.error("Error using checklist:", error);
-    alert(error.response?.data?.message || "Network error. Please try again.");
-  }
-};
+    try {
+      console.log("Using checklist:", checklist.id);
+      const response = await api.post(`/checklists/${checklist.id}/use`);
+
+      // Add this checklist to the used set
+      setUsedChecklists((prev) => new Set(prev).add(checklist.id));
+
+      console.log("Checklist added to collection:", response.data);
+      alert(response.data.message || "Checklist added to your collection!");
+    } catch (error) {
+      console.error("Error using checklist:", error);
+      alert(
+        error.response?.data?.message || "Network error. Please try again."
+      );
+    }
+  };
   // Alternative handleFavorite using XMLHttpRequest as fallback
   const handleFavoriteXHR = async (checklist) => {
     console.log("Using XMLHttpRequest fallback");
@@ -186,37 +215,39 @@ const itemsPerPage = 9;
   }, [searchTerm]);
 
   const fetchPublicChecklists = async () => {
-  try {
-    setLoading(true);
-    setError(null);
+    try {
+      setLoading(true);
+      setError(null);
 
-    const response = await api.get('/checklists/public');
-    setChecklists(response.data.checklists || []);
-  } catch (error) {
-    console.error("Error fetching checklists:", error);
-    setError(error.response?.data?.message || error.message);
-  } finally {
-    setLoading(false);
-  }
-};
+      const response = await api.get("/checklists/public");
+      setChecklists(response.data.checklists || []);
+    } catch (error) {
+      console.error("Error fetching checklists:", error);
+      setError(error.response?.data?.message || error.message);
+    } finally {
+      setLoading(false);
+    }
+  };
   const handleSearch = async () => {
-  if (!searchTerm.trim()) {
-    setSearchResults([]);
-    setIsSearching(false);
-    return;
-  }
+    if (!searchTerm.trim()) {
+      setSearchResults([]);
+      setIsSearching(false);
+      return;
+    }
 
-  try {
-    setIsSearching(true);
-    const response = await api.get(`/checklists/search?search=${encodeURIComponent(searchTerm)}`);
-    setSearchResults(response.data.checklists || []);
-  } catch (error) {
-    console.error("Error searching checklists:", error);
-    setSearchResults([]);
-  } finally {
-    setIsSearching(false);
-  }
-};
+    try {
+      setIsSearching(true);
+      const response = await api.get(
+        `/checklists/search?search=${encodeURIComponent(searchTerm)}`
+      );
+      setSearchResults(response.data.checklists || []);
+    } catch (error) {
+      console.error("Error searching checklists:", error);
+      setSearchResults([]);
+    } finally {
+      setIsSearching(false);
+    }
+  };
 
   const handleAuthAction = (action) => {
     if (!isAuthenticated) {
@@ -234,21 +265,21 @@ const itemsPerPage = 9;
 
   // Add this function to fetch initial favorite states
   const fetchFavoriteStates = async () => {
-  if (!isAuthenticated) return;
+    if (!isAuthenticated) return;
 
-  try {
-    const response = await api.get('/favorites');
-    const favoriteIds = new Set(
-      response.data.favorites.map((fav) => fav.checklist_id)
-    );
-    setFavorites(favoriteIds);
-  } catch (error) {
-    console.error("Error fetching favorites:", error);
-  }
-};
+    try {
+      const response = await api.get("/favorites");
+      const favoriteIds = new Set(
+        response.data.favorites.map((fav) => fav.checklist_id)
+      );
+      setFavorites(favoriteIds);
+    } catch (error) {
+      console.error("Error fetching favorites:", error);
+    }
+  };
   useEffect(() => {
-  setCurrentPage(1); // Reset to first page when data set changes
-}, [searchTerm, selectedCategory]);
+    setCurrentPage(1); // Reset to first page when data set changes
+  }, [searchTerm, selectedCategory]);
 
   // Add this to your useEffect
   useEffect(() => {
@@ -258,64 +289,72 @@ const itemsPerPage = 9;
   }, [isAuthenticated]);
 
   const handleFavorite = async (checklist) => {
-  if (!handleAuthAction("favorite")) return;
+    if (!handleAuthAction("favorite")) return;
 
-  // Check if already favorited
-  if (favorites.has(checklist.id)) {
-    console.log("Already favorited, attempting to remove...");
-    return handleRemoveFavorite(checklist);
-  }
-
-  try {
-    console.log("Adding to favorites:", checklist.id);
-    const response = await api.post(`/favorites/${checklist.id}`);
-    
-    console.log("Added to favorites successfully:", response.data);
-    setFavorites((prev) => new Set([...prev, checklist.id]));
-    
-    if (response.data.message) {
-      console.log(response.data.message);
+    // Check if already favorited
+    if (favorites.has(checklist.id)) {
+      console.log("Already favorited, attempting to remove...");
+      return handleRemoveFavorite(checklist);
     }
-  } catch (error) {
-    console.error("Failed to add to favorites:", error);
-    
-    if (error.response?.status === 403) {
-      const errorData = error.response.data;
-      if (errorData.error === "Invalid checklist") {
-        alert("This checklist cannot be added to favorites. It may be private or no longer available.");
-      } else if (errorData.error === "Already favorited") {
-        setFavorites((prev) => new Set([...prev, checklist.id]));
-        console.log("Checklist was already favorited, updating local state");
-      } else {
-        alert("You don't have permission to add this checklist to favorites.");
+
+    try {
+      console.log("Adding to favorites:", checklist.id);
+      const response = await api.post(`/favorites/${checklist.id}`);
+
+      console.log("Added to favorites successfully:", response.data);
+      setFavorites((prev) => new Set([...prev, checklist.id]));
+
+      if (response.data.message) {
+        console.log(response.data.message);
       }
-    } else if (error.response?.status === 401) {
-      alert("Please log in again to add favorites.");
-    } else if (error.response?.status === 404) {
-      alert("This checklist is no longer available.");
-    } else {
-      alert(`Failed to add to favorites: ${error.response?.data?.error || "Unknown error"}`);
+    } catch (error) {
+      console.error("Failed to add to favorites:", error);
+
+      if (error.response?.status === 403) {
+        const errorData = error.response.data;
+        if (errorData.error === "Invalid checklist") {
+          alert(
+            "This checklist cannot be added to favorites. It may be private or no longer available."
+          );
+        } else if (errorData.error === "Already favorited") {
+          setFavorites((prev) => new Set([...prev, checklist.id]));
+          console.log("Checklist was already favorited, updating local state");
+        } else {
+          alert(
+            "You don't have permission to add this checklist to favorites."
+          );
+        }
+      } else if (error.response?.status === 401) {
+        alert("Please log in again to add favorites.");
+      } else if (error.response?.status === 404) {
+        alert("This checklist is no longer available.");
+      } else {
+        alert(
+          `Failed to add to favorites: ${
+            error.response?.data?.error || "Unknown error"
+          }`
+        );
+      }
     }
-  }
-};
+  };
 
   // Add function to remove from favorites
   const handleRemoveFavorite = async (checklist) => {
-  try {
-    console.log("Removing from favorites:", checklist.id);
-    await api.delete(`/favorites/${checklist.id}`);
-    
-    console.log("Removed from favorites successfully");
-    setFavorites((prev) => {
-      const newFavorites = new Set(prev);
-      newFavorites.delete(checklist.id);
-      return newFavorites;
-    });
-  } catch (error) {
-    console.error("Failed to remove from favorites:", error);
-    alert("Failed to remove from favorites. Please try again.");
-  }
-};
+    try {
+      console.log("Removing from favorites:", checklist.id);
+      await api.delete(`/favorites/${checklist.id}`);
+
+      console.log("Removed from favorites successfully");
+      setFavorites((prev) => {
+        const newFavorites = new Set(prev);
+        newFavorites.delete(checklist.id);
+        return newFavorites;
+      });
+    } catch (error) {
+      console.error("Failed to remove from favorites:", error);
+      alert("Failed to remove from favorites. Please try again.");
+    }
+  };
 
   // Alternative approach - try different API endpoint structure
   const handleFavoriteAlternative = async (checklist) => {
@@ -361,32 +400,36 @@ const itemsPerPage = 9;
 
   // Updated handleShare function with modal
   const handleShare = async (checklist) => {
-  if (!handleAuthAction("share")) return;
+    if (!handleAuthAction("share")) return;
 
-  try {
-    console.log("Generating share link for checklist:", checklist.id);
-    setIsGeneratingShareLink(true);
-    setCurrentSharingChecklist(checklist);
+    try {
+      console.log("Generating share link for checklist:", checklist.id);
+      setIsGeneratingShareLink(true);
+      setCurrentSharingChecklist(checklist);
 
-    const response = await api.post(`/checklists/${checklist.id}/share`);
-    
-    console.log("Share response:", response.data);
-    setShareUrl(response.data.url);
-    setShowShareModal(true);
-  } catch (error) {
-    console.error("Failed to generate share link:", error);
-    
-    if (error.response?.status === 403) {
-      alert("You can only share your own checklists.");
-    } else if (error.response?.status === 404) {
-      alert("Checklist not found.");
-    } else {
-      alert(`Failed to generate share link: ${error.response?.data?.error || "Unknown error"}`);
+      const response = await api.post(`/checklists/${checklist.id}/share`);
+
+      console.log("Share response:", response.data);
+      setShareUrl(response.data.url);
+      setShowShareModal(true);
+    } catch (error) {
+      console.error("Failed to generate share link:", error);
+
+      if (error.response?.status === 403) {
+        alert("You can only share your own checklists.");
+      } else if (error.response?.status === 404) {
+        alert("Checklist not found.");
+      } else {
+        alert(
+          `Failed to generate share link: ${
+            error.response?.data?.error || "Unknown error"
+          }`
+        );
+      }
+    } finally {
+      setIsGeneratingShareLink(false);
     }
-  } finally {
-    setIsGeneratingShareLink(false);
-  }
-};
+  };
 
   // Copy share link to clipboard
   const copyShareLink = () => {
@@ -408,11 +451,11 @@ const itemsPerPage = 9;
   };
 
   const fullList = searchTerm.trim() ? searchResults : checklists;
-const totalPages = Math.ceil(fullList.length / itemsPerPage);
-const displayedChecklists = fullList.slice(
-  (currentPage - 1) * itemsPerPage,
-  currentPage * itemsPerPage
-);
+  const totalPages = Math.ceil(fullList.length / itemsPerPage);
+  const displayedChecklists = fullList.slice(
+    (currentPage - 1) * itemsPerPage,
+    currentPage * itemsPerPage
+  );
   if (loading) {
     return (
       <div className="min-h-screen flex flex-col bg-white text-black">
@@ -579,6 +622,12 @@ const displayedChecklists = fullList.slice(
                       <span className="text-xs text-gray-500">
                         {formatDate(checklist.date_creation)}
                       </span>
+                      {checklist.comments_count > 0 && (
+                        <span className="text-xs text-purple-600 bg-purple-50 px-2 py-1 rounded-full">
+                          {checklist.comments_count} comment
+                          {checklist.comments_count !== 1 ? "s" : ""}
+                        </span>
+                      )}
                       <div className="flex gap-3 items-center">
                         <button
                           onClick={(e) => {
@@ -616,6 +665,17 @@ const displayedChecklists = fullList.slice(
                             }
                           />
                         </button>
+                        <button
+                          onClick={(e) => {
+                            e.preventDefault();
+                            fetchChecklistComments(checklist.id);
+                          }}
+                          className="text-gray-400 hover:text-purple-600 transition-colors"
+                          title="View comments"
+                          disabled={isLoadingComments}
+                        >
+                          <MessageSquare size={16} />
+                        </button>
                       </div>
                     </div>
                   </div>
@@ -647,39 +707,38 @@ const displayedChecklists = fullList.slice(
           )}
         </div>
         {totalPages > 1 && (
-  <div className="flex justify-center mt-8 space-x-2">
-    <button
-      onClick={() => setCurrentPage((prev) => Math.max(prev - 1, 1))}
-      disabled={currentPage === 1}
-      className="px-3 py-1 border rounded disabled:opacity-50"
-    >
-      Prev
-    </button>
+          <div className="flex justify-center mt-8 space-x-2">
+            <button
+              onClick={() => setCurrentPage((prev) => Math.max(prev - 1, 1))}
+              disabled={currentPage === 1}
+              className="px-3 py-1 border rounded disabled:opacity-50"
+            >
+              Prev
+            </button>
 
-    {[...Array(totalPages).keys()].map((num) => (
-      <button
-        key={num}
-        onClick={() => setCurrentPage(num + 1)}
-        className={`px-3 py-1 border rounded ${
-          currentPage === num + 1 ? "bg-purple-500 text-white" : ""
-        }`}
-      >
-        {num + 1}
-      </button>
-    ))}
+            {[...Array(totalPages).keys()].map((num) => (
+              <button
+                key={num}
+                onClick={() => setCurrentPage(num + 1)}
+                className={`px-3 py-1 border rounded ${
+                  currentPage === num + 1 ? "bg-purple-500 text-white" : ""
+                }`}
+              >
+                {num + 1}
+              </button>
+            ))}
 
-    <button
-      onClick={() =>
-        setCurrentPage((prev) => Math.min(prev + 1, totalPages))
-      }
-      disabled={currentPage === totalPages}
-      className="px-3 py-1 border rounded disabled:opacity-50"
-    >
-      Next
-    </button>
-  </div>
-)}
-
+            <button
+              onClick={() =>
+                setCurrentPage((prev) => Math.min(prev + 1, totalPages))
+              }
+              disabled={currentPage === totalPages}
+              className="px-3 py-1 border rounded disabled:opacity-50"
+            >
+              Next
+            </button>
+          </div>
+        )}
 
         {/* Search Info */}
         {searchTerm.trim() && (
@@ -695,7 +754,7 @@ const displayedChecklists = fullList.slice(
 
       {/* Share Modal - Same design as checklistDetails.jsx */}
       {showShareModal && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+        <div className="fixed inset-0  backdrop-blur-sm flex items-center justify-center z-50 p-4">
           <div className="bg-white rounded-xl shadow-xl max-w-md w-full">
             <div className="p-6">
               <div className="flex justify-between items-center mb-4">
@@ -730,6 +789,74 @@ const displayedChecklists = fullList.slice(
                   </button>
                 </div>
               </div>
+            </div>
+          </div>
+        </div>
+      )}
+      {/* Comments Modal */}
+      {/* Comments Modal */}
+      {showCommentsModal && (
+        <div className="fixed inset-0 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-xl shadow-xl max-w-md w-full max-h-[80vh] overflow-y-auto">
+            <div className="p-6">
+              <div className="flex justify-between items-center mb-4">
+                <h3 className="text-xl font-bold text-gray-900">
+                  Ratings & Comments
+                </h3>
+                <button
+                  onClick={() => setShowCommentsModal(false)}
+                  className="text-gray-500 hover:text-gray-700"
+                >
+                  <X size={20} />
+                </button>
+              </div>
+
+              {isLoadingComments ? (
+                <div className="flex justify-center py-4">
+                  <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-purple-400"></div>
+                </div>
+              ) : currentChecklistComments.length === 0 ? (
+                <p className="text-gray-500 text-center py-4">
+                  No comments yet
+                </p>
+              ) : (
+                <div className="space-y-4">
+                  {currentChecklistComments.map((comment) => (
+                    <div
+                      key={comment.id}
+                      className="border-b border-gray-100 pb-4 last:border-0"
+                    >
+                      <div className="flex items-center gap-2 mb-2">
+                        <div className="w-8 h-8 rounded-full bg-purple-100 flex items-center justify-center">
+                          <User size={16} className="text-purple-600" />
+                        </div>
+                        <span className="font-medium text-gray-800">
+                          {comment.user?.name} {comment.user?.lastName}
+                        </span>
+                        <div className="flex ml-auto">
+                          {[...Array(5)].map((_, i) => (
+                            <Star
+                              key={i}
+                              size={16}
+                              className={`${
+                                i < comment.rating
+                                  ? "text-yellow-400 fill-yellow-400"
+                                  : "text-gray-300"
+                              }`}
+                            />
+                          ))}
+                        </div>
+                      </div>
+                      {comment.comment && (
+                        <p className="text-gray-600 pl-10">{comment.comment}</p>
+                      )}
+                      <p className="text-xs text-gray-400 mt-1 pl-10">
+                        {new Date(comment.created_at).toLocaleDateString()}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
         </div>
