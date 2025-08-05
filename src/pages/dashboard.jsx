@@ -30,6 +30,8 @@ export default function ChecklistDashboard() {
   const [categories, setCategories] = useState([]);
   const [selectedCategory, setSelectedCategory] = useState(null);
   const [isLoadingCategories, setIsLoadingCategories] = useState(false);
+  const [currentPage, setCurrentPage] = useState(1);
+const itemsPerPage = 9;
   // Add these debug checks at the top of your ChecklistDashboard component
   useEffect(() => {
     console.log("=== Component Debug Info ===");
@@ -244,6 +246,9 @@ export default function ChecklistDashboard() {
     console.error("Error fetching favorites:", error);
   }
 };
+  useEffect(() => {
+  setCurrentPage(1); // Reset to first page when data set changes
+}, [searchTerm, selectedCategory]);
 
   // Add this to your useEffect
   useEffect(() => {
@@ -402,8 +407,12 @@ export default function ChecklistDashboard() {
     return new Date(dateString).toLocaleDateString();
   };
 
-  const displayedChecklists = searchTerm.trim() ? searchResults : checklists;
-
+  const fullList = searchTerm.trim() ? searchResults : checklists;
+const totalPages = Math.ceil(fullList.length / itemsPerPage);
+const displayedChecklists = fullList.slice(
+  (currentPage - 1) * itemsPerPage,
+  currentPage * itemsPerPage
+);
   if (loading) {
     return (
       <div className="min-h-screen flex flex-col bg-white text-black">
@@ -637,6 +646,40 @@ export default function ChecklistDashboard() {
             </div>
           )}
         </div>
+        {totalPages > 1 && (
+  <div className="flex justify-center mt-8 space-x-2">
+    <button
+      onClick={() => setCurrentPage((prev) => Math.max(prev - 1, 1))}
+      disabled={currentPage === 1}
+      className="px-3 py-1 border rounded disabled:opacity-50"
+    >
+      Prev
+    </button>
+
+    {[...Array(totalPages).keys()].map((num) => (
+      <button
+        key={num}
+        onClick={() => setCurrentPage(num + 1)}
+        className={`px-3 py-1 border rounded ${
+          currentPage === num + 1 ? "bg-purple-500 text-white" : ""
+        }`}
+      >
+        {num + 1}
+      </button>
+    ))}
+
+    <button
+      onClick={() =>
+        setCurrentPage((prev) => Math.min(prev + 1, totalPages))
+      }
+      disabled={currentPage === totalPages}
+      className="px-3 py-1 border rounded disabled:opacity-50"
+    >
+      Next
+    </button>
+  </div>
+)}
+
 
         {/* Search Info */}
         {searchTerm.trim() && (

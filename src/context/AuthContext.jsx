@@ -5,7 +5,7 @@ import { useNavigate } from "react-router-dom";
 
 // Create a separate axios instance for auth requests to avoid interceptor interference
 const authAxios = axios.create({
-  baseURL: "http://192.168.1.33/api/v1", // Use the same baseURL as your main api
+  baseURL: "http://127.0.0.1:8000/api/v1", // Use the same baseURL as your main api
 });
 
 export const AuthContext = createContext();
