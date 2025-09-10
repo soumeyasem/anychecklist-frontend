@@ -28,13 +28,15 @@ export const AuthProvider = ({ children }) => {
 
         if (storedUser && storedToken) {
           const parsedUser = JSON.parse(storedUser);
-          
+
           // Set auth state immediately
           setUser(parsedUser);
           setToken(storedToken);
           setIsAuthenticated(true);
-          api.defaults.headers.common["Authorization"] = `Bearer ${storedToken}`;
-          
+          api.defaults.headers.common[
+            "Authorization"
+          ] = `Bearer ${storedToken}`;
+
           // Only try to refresh token if we have a refresh token
           const refreshToken = localStorage.getItem("refresh_token");
           if (refreshToken) {
@@ -43,7 +45,10 @@ export const AuthProvider = ({ children }) => {
             } catch (error) {
               console.error("Initial token refresh failed:", error);
               // Only logout if the token is actually invalid (401/403)
-              if (error.response?.status === 401 || error.response?.status === 403) {
+              if (
+                error.response?.status === 401 ||
+                error.response?.status === 403
+              ) {
                 handleLogout();
               }
             }
@@ -68,25 +73,29 @@ export const AuthProvider = ({ children }) => {
       }
 
       const response = await authAxios.post("/auth/refresh", {
-        refresh_token: refreshTokenValue
+        refresh_token: refreshTokenValue,
       });
-      
-      const { access_token, refresh_token: newRefreshToken, user: updatedUser } = response.data;
-      
+
+      const {
+        access_token,
+        refresh_token: newRefreshToken,
+        user: updatedUser,
+      } = response.data;
+
       setToken(access_token);
       setUser(updatedUser);
       setIsAuthenticated(true);
-      
+
       localStorage.setItem("token", access_token);
       localStorage.setItem("user", JSON.stringify(updatedUser));
-      
+
       // Store the new refresh token if provided
       if (newRefreshToken) {
         localStorage.setItem("refresh_token", newRefreshToken);
       }
-      
+
       api.defaults.headers.common["Authorization"] = `Bearer ${access_token}`;
-      
+
       return access_token;
     } catch (error) {
       console.error("Token refresh failed:", error);
@@ -113,8 +122,10 @@ export const AuthProvider = ({ children }) => {
         const originalRequest = error.config;
 
         // IMPORTANT: Don't intercept login/register requests to avoid infinite loops
-        if (originalRequest.url?.includes('/auth/login') || 
-            originalRequest.url?.includes('/auth/register')) {
+        if (
+          originalRequest.url?.includes("/auth/login") ||
+          originalRequest.url?.includes("/auth/register")
+        ) {
           return Promise.reject(error);
         }
 
@@ -165,7 +176,10 @@ export const AuthProvider = ({ children }) => {
           } catch (error) {
             console.error("Scheduled token refresh failed:", error);
             // Only logout if it's an authentication error
-            if (error.response?.status === 401 || error.response?.status === 403) {
+            if (
+              error.response?.status === 401 ||
+              error.response?.status === 403
+            ) {
               handleLogout();
             }
           }
@@ -192,66 +206,69 @@ export const AuthProvider = ({ children }) => {
       // Use the separate authAxios instance that doesn't have interceptors
       const response = await authAxios.post("/auth/login", credentials);
       const { access_token, refresh_token, user } = response.data;
-      
+
       setToken(access_token);
       setUser(user);
       setIsAuthenticated(true);
-      
+
       localStorage.setItem("token", access_token);
       localStorage.setItem("user", JSON.stringify(user));
-      
+
       if (refresh_token) {
         localStorage.setItem("refresh_token", refresh_token);
       }
-      
+
       api.defaults.headers.common["Authorization"] = `Bearer ${access_token}`;
-      
-      return { 
+
+      return {
         success: true,
-        user
+        user,
       };
     } catch (error) {
       // Enhanced error handling
       if (error.response) {
         return {
           success: false,
-          error: error.response.data?.error || error.response.data?.message || "Login failed",
+          error:
+            error.response.data?.error ||
+            error.response.data?.message ||
+            "Login failed",
           status: error.response.status,
-          data: error.response.data
+          data: error.response.data,
         };
       }
       return {
         success: false,
-        error: "Network error. Please check your connection."
+        error: "Network error. Please check your connection.",
       };
     }
   };
 
   const register = async (userData) => {
     try {
-      // Use the separate authAxios instance that doesn't have interceptors
       const response = await authAxios.post("/auth/register", userData);
       const { access_token, refresh_token, user } = response.data;
-      
+
       setToken(access_token);
       setUser(user);
       setIsAuthenticated(true);
-      
+
       localStorage.setItem("token", access_token);
       localStorage.setItem("user", JSON.stringify(user));
-      
-      // Store refresh token if provided
       if (refresh_token) {
         localStorage.setItem("refresh_token", refresh_token);
       }
-      
+
       api.defaults.headers.common["Authorization"] = `Bearer ${access_token}`;
-      
+
       return { success: true };
     } catch (error) {
-      return { 
-        success: false, 
-        error: error.response?.data?.message || "Registration failed"
+      const validationErrors = error.response?.data;
+      console.error("Registration error:", validationErrors);
+
+      return {
+        success: false,
+        error: validationErrors || "Registration failed",
       };
     }
   };
@@ -289,7 +306,7 @@ export const AuthProvider = ({ children }) => {
     refreshToken: performTokenRefresh,
     isAdmin: () => checkRole(["admin"]),
     isModerator: () => checkRole(["moderator"]),
-    isUser: () => checkRole(["user"])
+    isUser: () => checkRole(["user"]),
   };
 
   // Show loading spinner while checking authentication

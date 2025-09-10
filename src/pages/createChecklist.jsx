@@ -3,7 +3,7 @@ import { ArrowLeft, Plus, X } from 'lucide-react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import Navbar from './navbar';
-
+import api from '../axios';
 
 export default function ChecklistCreationForm() {
   const navigate = useNavigate();
@@ -24,8 +24,6 @@ export default function ChecklistCreationForm() {
   const [loadingCategories, setLoadingCategories] = useState(true);
   const [error, setError] = useState(null);
 
-  const API_BASE_URL = 'http://172.20.10.9:8000/api/v1';
-
   // Check authentication on mount
   useEffect(() => {
     if (!isAuthenticated) {
@@ -43,14 +41,9 @@ export default function ChecklistCreationForm() {
     const fetchCategories = async () => {
       try {
         setLoadingCategories(true);
-        const response = await fetch(`${API_BASE_URL}/categories`);
+        const response = await api.get('/categories');
         
-        if (!response.ok) {
-          throw new Error('Failed to fetch categories');
-        }
-        
-        const data = await response.json();
-        setCategories(data.categories || data || []);
+        setCategories(response.data.categories || response.data || []);
       } catch (error) {
         console.error("Error fetching categories:", error);
         setError("Failed to load categories");
@@ -72,44 +65,25 @@ export default function ChecklistCreationForm() {
         setError(null);
         
         // Fetch checklist details
-        const checklistResponse = await fetch(`${API_BASE_URL}/checklists/${checklistId}`, {
-          headers: {
-            'Authorization': `Bearer ${token}`,
-            'Content-Type': 'application/json',
-          },
-        });
+        const checklistResponse = await api.get(`/checklists/${checklistId}`);
+        const checklist = checklistResponse.data.checklist;
 
-        if (!checklistResponse.ok) {
-          throw new Error("Failed to fetch checklist");
-        }
-
-        const checklistData = await checklistResponse.json();
-        const checklist = checklistData.checklist;
-
-        // Update form state - Fix: use is_public from Laravel backend
+        // Update form state
         setTitle(checklist.title || '');
         setDescription(checklist.description || '');
         setIsPublic(checklist.is_public || false);
         setSelectedCategoryId(checklist.categorie_id || '');
 
         // Fetch checklist items
-        const itemsResponse = await fetch(`${API_BASE_URL}/checklists/${checklistId}/items`, {
-          headers: {
-            'Authorization': `Bearer ${token}`,
-            'Content-Type': 'application/json',
-          },
-        });
-
-        if (itemsResponse.ok) {
-          const itemsData = await itemsResponse.json();
-          // Map items to match frontend format
-          const mappedItems = (itemsData.items || []).map(item => ({
-            id: item.id,
-            text: item.label || item.text,
-            isChecked: item.isChecked || false
-          }));
-          setItems(mappedItems);
-        }
+        const itemsResponse = await api.get(`/checklists/${checklistId}/items`);
+        
+        // Map items to match frontend format
+        const mappedItems = (itemsResponse.data.items || []).map(item => ({
+          id: item.id,
+          text: item.label || item.text,
+          isChecked: item.isChecked || false
+        }));
+        setItems(mappedItems);
 
       } catch (error) {
         console.error("Error fetching checklist:", error);
@@ -167,49 +141,23 @@ export default function ChecklistCreationForm() {
       setIsLoading(true);
       setError(null);
 
-      // Prepare checklist data - Fix: Use 'is_public' to match Laravel backend
+      // Prepare checklist data
       const checklistData = {
         title: title.trim(),
         description: description.trim() || null,
         categorie_id: selectedCategoryId || null,
-        is_public: isPublic // Fixed: Use 'is_public' to match Laravel model
+        is_public: isPublic
       };
 
       let savedChecklistId = checklistId;
 
       if (checklistId) {
         // Update existing checklist
-        const response = await fetch(`${API_BASE_URL}/checklists/${checklistId}`, {
-          method: 'PUT',
-          headers: {
-            'Authorization': `Bearer ${token}`,
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify(checklistData),
-        });
-
-        if (!response.ok) {
-          const errorData = await response.json();
-          throw new Error(errorData.message || 'Failed to update checklist');
-        }
+        const response = await api.put(`/checklists/${checklistId}`, checklistData);
       } else {
         // Create new checklist
-        const response = await fetch(`${API_BASE_URL}/checklists`, {
-          method: 'POST',
-          headers: {
-            'Authorization': `Bearer ${token}`,
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify(checklistData),
-        });
-
-        if (!response.ok) {
-          const errorData = await response.json();
-          throw new Error(errorData.message || 'Failed to create checklist');
-        }
-
-        const data = await response.json();
-        savedChecklistId = data.checklist.id;
+        const response = await api.post('/checklists', checklistData);
+        savedChecklistId = response.data.checklist.id;
       }
 
       // Handle items
@@ -220,16 +168,9 @@ export default function ChecklistCreationForm() {
         
         for (const item of itemsToCreate) {
           try {
-            await fetch(`${API_BASE_URL}/checklists/${savedChecklistId}/items`, {
-              method: 'POST',
-              headers: {
-                'Authorization': `Bearer ${token}`,
-                'Content-Type': 'application/json',
-              },
-              body: JSON.stringify({
-                label: item.text,
-                isChecked: item.isChecked || false,
-              }),
+            await api.post(`/checklists/${savedChecklistId}/items`, {
+              label: item.text,
+              isChecked: item.isChecked || false,
             });
           } catch (itemError) {
             console.error('Error creating item:', itemError);
@@ -242,7 +183,7 @@ export default function ChecklistCreationForm() {
 
     } catch (error) {
       console.error("Error saving checklist:", error);
-      setError(error.message || `Failed to ${checklistId ? 'update' : 'create'} checklist. Please try again.`);
+      setError(error.response?.data?.message || error.message || `Failed to ${checklistId ? 'update' : 'create'} checklist. Please try again.`);
     } finally {
       setIsLoading(false);
     }

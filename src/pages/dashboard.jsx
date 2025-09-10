@@ -7,6 +7,7 @@ import {
   Share2,
   User,
   X,
+  Star,
   MessageSquare,
 } from "lucide-react";
 import Navbar from "./navbar";
@@ -484,7 +485,7 @@ export default function ChecklistDashboard() {
                   categories.find((c) => c.id === selectedCategory)?.name ||
                   "Category"
                 }`
-              : "Explore Checklists"}
+              : ""}
           </h1>
           <button
             onClick={handleNewChecklist}

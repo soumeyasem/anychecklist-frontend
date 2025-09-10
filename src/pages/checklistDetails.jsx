@@ -16,7 +16,7 @@ import {
 
 import { useAuth } from "../context/AuthContext";
 import Navbar from "./navbar";
-import api from '../axios';
+import api from "../axios";
 
 export default function ChecklistDetail() {
   const { isAuthenticated, user, token } = useAuth();
@@ -42,7 +42,8 @@ export default function ChecklistDetail() {
   const [showShareModal, setShowShareModal] = useState(false);
   const [isGeneratingShareLink, setIsGeneratingShareLink] = useState(false);
   const [copied, setCopied] = useState(false);
-  const isModerator = isAuthenticated && (user?.role === "admin" || user?.role === "moderator");
+  const isModerator =
+    isAuthenticated && (user?.role === "admin" || user?.role === "moderator");
   // API base URL - adjust this to match your backend
   const API_BASE_URL = "http://172.20.10.9:8000/api/v1";
 
@@ -69,90 +70,101 @@ export default function ChecklistDetail() {
 
   // Fetch checklist items with improved logic and error handling
   const fetchChecklistItems = async (checklistId, isOwner, isPublic) => {
-  setItemsLoading(true);
-  setItemsError(null);
-  let items = [];
-
-  try {
-    if (isOwner) {
-      console.log('Fetching items as owner with auth');
-      const response = await api.get(`/checklists/${checklistId}/items`);
-      items = response.data.items || [];
-    } else if (isPublic) {
-      console.log('Fetching items for public checklist');
-      const response = await api.get(`/checklists/${checklistId}/items`);
-      items = response.data.items || [];
-    } else {
-      console.log('Not owner and checklist is private - no items to fetch');
-      setItemsError('This checklist is private and you do not have permission to view its items.');
-    }
-  } catch (error) {
-    console.error('Error fetching checklist items:', error);
-    setItemsError(error.response?.data?.message || 'Failed to load checklist items');
-  } finally {
-    setItemsLoading(false);
-  }
-
-  return items;
-};
-
-  // Fetch checklist details
- const fetchChecklistDetails = async () => {
-  try {
-    setLoading(true);
-    setError(null);
-
-    let checklistData;
+    setItemsLoading(true);
+    setItemsError(null);
+    let items = [];
 
     try {
-      // Try authenticated request first if user is logged in
-      const response = await api.get(`/checklists/${id}`);
-      checklistData = response.data;
-    } catch (error) {
-      // Fallback to public checklists if direct fetch fails
-      try {
-        const publicResponse = await api.get('/checklists/public');
-        const specificChecklist = publicResponse.data.checklists?.find(
-          (c) => c.id === id
+      if (isOwner) {
+        console.log("Fetching items as owner with auth");
+        const response = await api.get(`/checklists/${checklistId}/items`);
+        items = response.data.items || [];
+      } else if (isPublic) {
+        console.log("Fetching items for public checklist");
+        const response = await api.get(`/checklists/${checklistId}/items`);
+        items = response.data.items || [];
+      } else {
+        console.log("Not owner and checklist is private - no items to fetch");
+        setItemsError(
+          "This checklist is private and you do not have permission to view its items."
         );
-        if (!specificChecklist) {
-          throw new Error("Checklist not found");
-        }
-        checklistData = { checklist: specificChecklist };
-      } catch (fallbackError) {
-        throw new Error("Checklist not found or inaccessible");
       }
+    } catch (error) {
+      console.error("Error fetching checklist items:", error);
+      setItemsError(
+        error.response?.data?.message || "Failed to load checklist items"
+      );
+    } finally {
+      setItemsLoading(false);
     }
 
-    const specificChecklist = checklistData.checklist || checklistData;
-    if (!specificChecklist) {
-      throw new Error("Checklist not found");
-    }
+    return items;
+  };
 
-    // Fetch category details if categorie_id exists
-    if (specificChecklist.categorie_id) {
+  // Fetch checklist details
+  const fetchChecklistDetails = async () => {
+    try {
+      setLoading(true);
+      setError(null);
+
+      let checklistData;
+
       try {
-        const categoryResponse = await api.get(`/categories/${specificChecklist.categorie_id}`);
-        specificChecklist.category = categoryResponse.data.categorie || categoryResponse.data;
+        // Try authenticated request first if user is logged in
+        const response = await api.get(`/checklists/${id}`);
+        checklistData = response.data;
       } catch (error) {
-        console.error("Error fetching category details:", error);
+        // Fallback to public checklists if direct fetch fails
+        try {
+          const publicResponse = await api.get("/checklists/public");
+          const specificChecklist = publicResponse.data.checklists?.find(
+            (c) => c.id === id
+          );
+          if (!specificChecklist) {
+            throw new Error("Checklist not found");
+          }
+          checklistData = { checklist: specificChecklist };
+        } catch (fallbackError) {
+          throw new Error("Checklist not found or inaccessible");
+        }
       }
+
+      const specificChecklist = checklistData.checklist || checklistData;
+      if (!specificChecklist) {
+        throw new Error("Checklist not found");
+      }
+
+      // Fetch category details if categorie_id exists
+      if (specificChecklist.categorie_id) {
+        try {
+          const categoryResponse = await api.get(
+            `/categories/${specificChecklist.categorie_id}`
+          );
+          specificChecklist.category =
+            categoryResponse.data.categorie || categoryResponse.data;
+        } catch (error) {
+          console.error("Error fetching category details:", error);
+        }
+      }
+
+      setChecklist(specificChecklist);
+      const ownerStatus =
+        isAuthenticated && user?.id === specificChecklist.user_id;
+      setIsOwner(ownerStatus);
+
+      const items = await fetchChecklistItems(
+        id,
+        ownerStatus,
+        specificChecklist.is_public
+      );
+      setChecklistItems(items);
+    } catch (error) {
+      console.error("Error in fetchChecklistDetails:", error);
+      setError(error.response?.data?.message || error.message);
+    } finally {
+      setLoading(false);
     }
-
-    setChecklist(specificChecklist);
-    const ownerStatus = isAuthenticated && user?.id === specificChecklist.user_id;
-    setIsOwner(ownerStatus);
-
-    const items = await fetchChecklistItems(id, ownerStatus, specificChecklist.is_public);
-    setChecklistItems(items);
-
-  } catch (error) {
-    console.error("Error in fetchChecklistDetails:", error);
-    setError(error.response?.data?.message || error.message);
-  } finally {
-    setLoading(false);
-  }
-};
+  };
 
   useEffect(() => {
     if (id) {
@@ -161,44 +173,48 @@ export default function ChecklistDetail() {
   }, [id, isAuthenticated, user, token]);
 
   // Handle checkbox toggle
- const handleItemToggle = async (itemId, currentStatus) => {
-  try {
-    // Optimistically update the UI
-    setChecklistItems((prevItems) =>
-      prevItems.map((item) =>
+  const handleItemToggle = async (itemId, currentStatus) => {
+    try {
+      // Optimistically update the UI
+      setChecklistItems((prevItems) =>
+        prevItems.map((item) =>
+          item.id === itemId ? { ...item, isChecked: !currentStatus } : item
+        )
+      );
+
+      // Make API call to update the item
+      await api.put(`/checklists/${id}/items/${itemId}`, {
+        isChecked: !currentStatus,
+      });
+
+      // Update completion status after item update
+      const updatedItems = checklistItems.map((item) =>
         item.id === itemId ? { ...item, isChecked: !currentStatus } : item
-      )
-    );
+      );
+      const allCompleted = updatedItems.every((item) => item.isChecked);
 
-    // Make API call to update the item
-    await api.put(`/checklists/${id}/items/${itemId}`, {
-      isChecked: !currentStatus,
-    });
-
-    // Update completion status after item update
-    const updatedItems = checklistItems.map((item) =>
-      item.id === itemId ? { ...item, isChecked: !currentStatus } : item
-    );
-    const allCompleted = updatedItems.every((item) => item.isChecked);
-
-    if (allCompleted && !checklist.is_completed) {
-      await api.put(`/checklists/${id}/update-completion`, { is_completed: true });
-      setChecklist((prev) => ({ ...prev, is_completed: true }));
-    } else if (!allCompleted && checklist.is_completed) {
-      await api.put(`/checklists/${id}/update-completion`, { is_completed: false });
-      setChecklist((prev) => ({ ...prev, is_completed: false }));
+      if (allCompleted && !checklist.is_completed) {
+        await api.put(`/checklists/${id}/update-completion`, {
+          is_completed: true,
+        });
+        setChecklist((prev) => ({ ...prev, is_completed: true }));
+      } else if (!allCompleted && checklist.is_completed) {
+        await api.put(`/checklists/${id}/update-completion`, {
+          is_completed: false,
+        });
+        setChecklist((prev) => ({ ...prev, is_completed: false }));
+      }
+    } catch (error) {
+      // Revert the optimistic update if API call fails
+      setChecklistItems((prevItems) =>
+        prevItems.map((item) =>
+          item.id === itemId ? { ...item, isChecked: currentStatus } : item
+        )
+      );
+      console.error("Error updating item:", error);
+      alert("Failed to update item. Please try again.");
     }
-  } catch (error) {
-    // Revert the optimistic update if API call fails
-    setChecklistItems((prevItems) =>
-      prevItems.map((item) =>
-        item.id === itemId ? { ...item, isChecked: currentStatus } : item
-      )
-    );
-    console.error("Error updating item:", error);
-    alert("Failed to update item. Please try again.");
-  }
-};
+  };
 
   // Handle star rating click
   const handleRating = async (rating) => {
@@ -208,63 +224,63 @@ export default function ChecklistDetail() {
   };
 
   // Handle rating submission
- const handleRatingSubmit = async () => {
-  if (!userRating) {
-    alert("Please select a rating before submitting.");
-    return;
-  }
+  const handleRatingSubmit = async () => {
+    if (!userRating) {
+      alert("Please select a rating before submitting.");
+      return;
+    }
 
-  try {
-    await api.post(`/checklists/${id}/rate`, {
-      checklist_id: id,
-      rating: userRating,
-      comment: ratingFeedback,
-    });
+    try {
+      await api.post(`/checklists/${id}/rate`, {
+        checklist_id: id,
+        rating: userRating,
+        comment: ratingFeedback,
+      });
 
-    alert("Thank you for your rating!");
-    setShowRatingFeedback(false);
-    setRatingFeedback("");
-    fetchChecklistDetails(); // Refresh the data
-  } catch (error) {
-    console.error("Error submitting rating:", error);
-    alert("Failed to submit rating. Please try again.");
-  }
-};
-
-  useEffect(() => {
-  const fetchUserRating = async () => {
-    if (isAuthenticated && checklist?.is_public) {
-      try {
-        const response = await api.get(`/checklists/${id}/user-rating`);
-        if (response.data.evaluation) {
-          setUserRating(response.data.evaluation.rating);
-        }
-      } catch (error) {
-        console.error("Error fetching user rating:", error);
-      }
+      alert("Thank you for your rating!");
+      setShowRatingFeedback(false);
+      setRatingFeedback("");
+      fetchChecklistDetails(); // Refresh the data
+    } catch (error) {
+      console.error("Error submitting rating:", error);
+      alert("Failed to submit rating. Please try again.");
     }
   };
 
-  if (id && isAuthenticated) {
-    fetchUserRating();
-  }
-}, [id, isAuthenticated, token]);
+  useEffect(() => {
+    const fetchUserRating = async () => {
+      if (isAuthenticated && checklist?.is_public) {
+        try {
+          const response = await api.get(`/checklists/${id}/user-rating`);
+          if (response.data.evaluation) {
+            setUserRating(response.data.evaluation.rating);
+          }
+        } catch (error) {
+          console.error("Error fetching user rating:", error);
+        }
+      }
+    };
+
+    if (id && isAuthenticated) {
+      fetchUserRating();
+    }
+  }, [id, isAuthenticated, token]);
   // Handle share action
   const handleShare = async () => {
-  if (!handleAuthAction("share")) return;
+    if (!handleAuthAction("share")) return;
 
-  try {
-    setIsGeneratingShareLink(true);
-    const response = await api.post(`/checklists/${id}/share`);
-    setShareUrl(response.data.url);
-    setShowShareModal(true);
-  } catch (error) {
-    console.error("Error generating share link:", error);
-    alert("Failed to generate share link. Please try again.");
-  } finally {
-    setIsGeneratingShareLink(false);
-  }
-};
+    try {
+      setIsGeneratingShareLink(true);
+      const response = await api.post(`/checklists/${id}/share`);
+      setShareUrl(response.data.url);
+      setShowShareModal(true);
+    } catch (error) {
+      console.error("Error generating share link:", error);
+      alert("Failed to generate share link. Please try again.");
+    } finally {
+      setIsGeneratingShareLink(false);
+    }
+  };
 
   // Handle report action
   const handleReport = () => {
@@ -275,49 +291,49 @@ export default function ChecklistDetail() {
 
   // Handle report submission
   const handleSubmitReport = async () => {
-  if (!reportReason) {
-    alert("Please select a reason for reporting.");
-    return;
-  }
+    if (!reportReason) {
+      alert("Please select a reason for reporting.");
+      return;
+    }
 
-  setIsSubmittingReport(true);
+    setIsSubmittingReport(true);
 
-  try {
-    await api.post(`/checklists/${id}/report`, {
-      reason: reportReason,
-      description: reportDescription,
-    });
+    try {
+      await api.post(`/checklists/${id}/report`, {
+        reason: reportReason,
+        description: reportDescription,
+      });
 
-    setShowReportModal(false);
-    alert("Report submitted successfully. Thank you for your feedback.");
-    setReportReason("");
-    setReportDescription("");
-  } catch (error) {
-    console.error("Error submitting report:", error);
-    alert("Failed to submit your report. Please try again.");
-  } finally {
-    setIsSubmittingReport(false);
-  }
-};
+      setShowReportModal(false);
+      alert("Report submitted successfully. Thank you for your feedback.");
+      setReportReason("");
+      setReportDescription("");
+    } catch (error) {
+      console.error("Error submitting report:", error);
+      alert("Failed to submit your report. Please try again.");
+    } finally {
+      setIsSubmittingReport(false);
+    }
+  };
   // Handle delete checklist
   const handleDelete = async () => {
-  if (
-    !window.confirm(
-      "Are you sure you want to delete this checklist? This action cannot be undone."
-    )
-  ) {
-    return;
-  }
+    if (
+      !window.confirm(
+        "Are you sure you want to delete this checklist? This action cannot be undone."
+      )
+    ) {
+      return;
+    }
 
-  try {
-    await api.delete(`/checklists/${id}`);
-    alert("Checklist deleted successfully");
-    navigate("/my-checklists");
-  } catch (error) {
-    console.error("Error deleting checklist:", error);
-    alert("Failed to delete checklist. Please try again.");
-  }
-};
+    try {
+      await api.delete(`/checklists/${id}`);
+      alert("Checklist deleted successfully");
+      navigate("/my-checklists");
+    } catch (error) {
+      console.error("Error deleting checklist:", error);
+      alert("Failed to delete checklist. Please try again.");
+    }
+  };
 
   // Copy share link to clipboard
   const copyShareLink = () => {
@@ -325,8 +341,6 @@ export default function ChecklistDetail() {
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };
-
- 
 
   if (loading) {
     return (
@@ -365,7 +379,6 @@ export default function ChecklistDetail() {
         <div className="flex-grow flex items-center justify-center">
           <p className="text-gray-600 text-xl">Checklist not found</p>
         </div>
-        
       </div>
     );
   }
@@ -397,7 +410,6 @@ export default function ChecklistDetail() {
               <h2 className="text-2xl sm:text-3xl font-bold text-gray-900 break-words">
                 {checklist.title}
               </h2>
-             
             </div>
 
             {checklist.description && (
@@ -406,7 +418,6 @@ export default function ChecklistDetail() {
 
             {/* Metadata grid */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 text-sm">
-              
               <div>
                 <p className="text-gray-500">Category</p>
                 <p className="font-medium text-purple-600">
@@ -465,7 +476,9 @@ export default function ChecklistDetail() {
               </div>
             ) : checklistItems.length === 0 ? (
               <div className="bg-gray-50 border border-gray-200 rounded-lg p-4">
-                <p className="text-gray-500">No items available for this checklist.</p>
+                <p className="text-gray-500">
+                  No items available for this checklist.
+                </p>
               </div>
             ) : (
               <>
@@ -596,7 +609,7 @@ export default function ChecklistDetail() {
             </div>
           </div>
         )}
-      
+
         {/* Action buttons */}
         <div className="flex flex-wrap justify-between items-center gap-4">
           <div className="flex flex-wrap gap-3">
@@ -645,7 +658,7 @@ export default function ChecklistDetail() {
 
       {/* Share Modal */}
       {showShareModal && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+        <div className="fixed inset-0  backdrop-blur-sm flex items-center justify-center z-50 p-4">
           <div className="bg-white rounded-xl shadow-xl max-w-md w-full">
             <div className="p-6">
               <div className="flex justify-between items-center mb-4">

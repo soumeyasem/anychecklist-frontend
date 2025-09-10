@@ -48,7 +48,16 @@ const Signup = () => {
       });
 
       if (!result.success) {
-        setError(result.error || "Registration failed. Please try again.");
+        // 🛠️ Handle Laravel validation error object
+        const rawErrors = result.error;
+
+        if (typeof rawErrors === "object") {
+          const allMessages = Object.values(rawErrors).flat().join(" ");
+          setError(allMessages); // show all messages in a single line
+        } else {
+          setError(rawErrors || "Registration failed. Please try again.");
+        }
+
         return;
       }
       navigate("/verify-email-notice");
@@ -64,15 +73,28 @@ const Signup = () => {
       <div className="flex-1 flex flex-col items-center justify-center px-4 py-10 sm:px-6 lg:px-8">
         <div className="w-full max-w-md bg-white p-8 rounded-2xl shadow-xl border border-gray-100">
           <div className="text-center mb-8 relative">
-            <button 
+            <button
               onClick={() => navigate(-1)}
               className="absolute left-0 top-0 p-2 rounded-full hover:bg-gray-100"
             >
-              <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6 text-gray-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                className="h-6 w-6 text-gray-600"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2}
+                  d="M15 19l-7-7 7-7"
+                />
               </svg>
             </button>
-            <h2 className="text-3xl font-bold text-gray-900 mb-2">Create Account</h2>
+            <h2 className="text-3xl font-bold text-gray-900 mb-2">
+              Create Account
+            </h2>
           </div>
 
           {error && (
@@ -188,7 +210,7 @@ const Signup = () => {
               />
             </div>
 
-            <div className="pt-4">
+            <div className="pt-1">
               <button
                 type="submit"
                 disabled={loading}
@@ -206,7 +228,7 @@ const Signup = () => {
             </div>
           </form>
 
-          <div className="mt-8 text-center">
+          <div className="mt-4 text-center">
             <p className="text-sm text-gray-600">
               Already have an account?{" "}
               <Link
