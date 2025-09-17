@@ -84,6 +84,8 @@ function App() {
               element={<ModeratorPendingChecklists />}
             />
             
+            // At the bottom of your Routes (before the *) 
+<Route path="/:shortCode" element={<ChecklistDetail />} />
 
             <Route path="*" element={<NotFound />} />
           </Routes>

@@ -17,6 +17,7 @@ import { useAuth } from "../context/AuthContext";
 import { useParams } from "react-router-dom";
 // Add this import at the top
 import api from "../axios";
+
 export default function ChecklistDashboard() {
   const { isAuthenticated, user, token } = useAuth();
   const navigate = useNavigate();
@@ -45,7 +46,11 @@ export default function ChecklistDashboard() {
   const [isLoadingComments, setIsLoadingComments] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 9;
-  // Add these debug checks at the top of your ChecklistDashboard component
+  
+  // Add responsive state
+  const [isMobile, setIsMobile] = useState(window.innerWidth < 768);
+
+  // Add this debug check
   useEffect(() => {
     console.log("=== Component Debug Info ===");
     console.log("Window.fetch exists:", typeof window.fetch === "function");
@@ -68,6 +73,17 @@ export default function ChecklistDashboard() {
 
     console.log("=== End Component Debug Info ===");
   }, []);
+
+  // Add resize listener for responsive design
+  useEffect(() => {
+    const handleResize = () => {
+      setIsMobile(window.innerWidth < 768);
+    };
+
+    window.addEventListener('resize', handleResize);
+    return () => window.removeEventListener('resize', handleResize);
+  }, []);
+
   useEffect(() => {
     const fetchUsedChecklists = async () => {
       if (!isAuthenticated) return;
@@ -84,6 +100,7 @@ export default function ChecklistDashboard() {
 
     fetchUsedChecklists();
   }, [isAuthenticated, token]);
+  
   useEffect(() => {
     const fetchCategories = async () => {
       try {
@@ -121,6 +138,7 @@ export default function ChecklistDashboard() {
     setSelectedCategory(null);
     fetchPublicChecklists();
   };
+  
   const fetchChecklistComments = async (checklistId) => {
     try {
       setIsLoadingComments(true);
@@ -134,6 +152,7 @@ export default function ChecklistDashboard() {
       setIsLoadingComments(false);
     }
   };
+  
   const handleUseChecklist = async (checklist) => {
     if (!handleAuthAction("use")) return;
 
@@ -153,6 +172,7 @@ export default function ChecklistDashboard() {
       );
     }
   };
+  
   // Alternative handleFavorite using XMLHttpRequest as fallback
   const handleFavoriteXHR = async (checklist) => {
     console.log("Using XMLHttpRequest fallback");
@@ -229,6 +249,7 @@ export default function ChecklistDashboard() {
       setLoading(false);
     }
   };
+  
   const handleSearch = async () => {
     if (!searchTerm.trim()) {
       setSearchResults([]);
@@ -278,6 +299,7 @@ export default function ChecklistDashboard() {
       console.error("Error fetching favorites:", error);
     }
   };
+  
   useEffect(() => {
     setCurrentPage(1); // Reset to first page when data set changes
   }, [searchTerm, selectedCategory]);
@@ -457,6 +479,7 @@ export default function ChecklistDashboard() {
     (currentPage - 1) * itemsPerPage,
     currentPage * itemsPerPage
   );
+  
   if (loading) {
     return (
       <div className="min-h-screen flex flex-col bg-white text-black">
@@ -476,7 +499,7 @@ export default function ChecklistDashboard() {
       <Navbar />
 
       <div className="container mx-auto px-4 py-8">
-        <div className="flex justify-between items-center mb-8">
+        <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-8 gap-4">
           <h1 className="text-xl font-medium">
             {searchTerm.trim()
               ? `Search Results for "${searchTerm}"`
@@ -485,18 +508,18 @@ export default function ChecklistDashboard() {
                   categories.find((c) => c.id === selectedCategory)?.name ||
                   "Category"
                 }`
-              : ""}
+              : "Public Checklists"}
           </h1>
           <button
             onClick={handleNewChecklist}
-            className="flex items-center gap-2 bg-purple-400 hover:bg-purple-500 text-white px-4 py-2 rounded-full transition-colors"
+            className="flex items-center gap-2 bg-purple-400 hover:bg-purple-500 text-white px-4 py-2 rounded-full transition-colors w-full md:w-auto justify-center"
           >
             <Plus size={16} />
             <span>New Checklist</span>
           </button>
         </div>
 
-        {/* Replace your current search bar section with this */}
+        {/* Responsive search and filter section */}
         <div className="mb-6 flex flex-col sm:flex-row gap-4">
           {/* Search Bar */}
           <div className="flex-1 relative">
@@ -518,7 +541,7 @@ export default function ChecklistDashboard() {
           </div>
 
           {/* Category Filter */}
-          <div className="relative">
+          <div className="relative w-full sm:w-auto">
             <select
               value={selectedCategory || ""}
               onChange={(e) => {
@@ -554,17 +577,18 @@ export default function ChecklistDashboard() {
             </div>
           </div>
         </div>
+        
         {error && (
           <div className="mb-6 p-4 bg-red-50 border border-red-200 rounded-lg text-red-700">
             Error: {error}
           </div>
         )}
 
-        {/* Updated Cards with uniform height */}
+        {/* Responsive grid for checklists */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {displayedChecklists.length > 0 ? (
             displayedChecklists.map((checklist) => (
-              <div key={checklist.id} className="h-[210px]">
+              <div key={checklist.id} className="h-auto min-h-[210px]">
                 <Link
                   to={`/checklist/${checklist.id}`}
                   className="block h-full"
@@ -572,8 +596,8 @@ export default function ChecklistDashboard() {
                   <div className="h-full w-full rounded-xl p-4 bg-white shadow-sm border border-gray-200 flex flex-col hover:shadow-md transition-shadow">
                     {/* Top section - Avatar and Status */}
                     <div className="flex justify-between items-center mb-3">
-                      <div className="flex items-center gap-2">
-                        <div className="w-8 h-8 rounded-full bg-purple-100 flex items-center justify-center">
+                      <div className="flex items-center gap-2 max-w-[70%]">
+                        <div className="w-8 h-8 rounded-full bg-purple-100 flex items-center justify-center flex-shrink-0">
                           <User size={16} className="text-purple-600" />
                         </div>
                         <span className="font-medium text-gray-800 text-sm truncate">
@@ -586,7 +610,7 @@ export default function ChecklistDashboard() {
                             e.preventDefault();
                             handleUseChecklist(checklist);
                           }}
-                          className={`px-2 py-1 rounded-full text-xs font-medium ${
+                          className={`px-2 py-1 rounded-full text-xs font-medium flex-shrink-0 ${
                             usedChecklists.has(checklist.id)
                               ? "bg-green-100 text-green-700 hover:bg-green-200"
                               : "bg-purple-100 text-purple-700 hover:bg-purple-200"
@@ -624,7 +648,7 @@ export default function ChecklistDashboard() {
                         {formatDate(checklist.date_creation)}
                       </span>
                       {checklist.comments_count > 0 && (
-                        <span className="text-xs text-purple-600 bg-purple-50 px-2 py-1 rounded-full">
+                        <span className="text-xs text-purple-600 bg-purple-50 px-2 py-1 rounded-full hidden sm:inline">
                           {checklist.comments_count} comment
                           {checklist.comments_count !== 1 ? "s" : ""}
                         </span>
@@ -707,8 +731,9 @@ export default function ChecklistDashboard() {
             </div>
           )}
         </div>
+        
         {totalPages > 1 && (
-          <div className="flex justify-center mt-8 space-x-2">
+          <div className="flex justify-center mt-8 space-x-2 flex-wrap gap-2">
             <button
               onClick={() => setCurrentPage((prev) => Math.max(prev - 1, 1))}
               disabled={currentPage === 1}
@@ -753,10 +778,10 @@ export default function ChecklistDashboard() {
         )}
       </div>
 
-      {/* Share Modal - Same design as checklistDetails.jsx */}
+      {/* Share Modal - Responsive */}
       {showShareModal && (
-        <div className="fixed inset-0  backdrop-blur-sm flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-xl shadow-xl max-w-md w-full">
+        <div className="fixed inset-0 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-xl shadow-xl max-w-md w-full mx-4">
             <div className="p-6">
               <div className="flex justify-between items-center mb-4">
                 <h3 className="text-xl font-bold text-gray-900">
@@ -771,16 +796,16 @@ export default function ChecklistDashboard() {
               </div>
               <div className="mb-6">
                 <p className="text-gray-600 mb-3">Copy this link to share:</p>
-                <div className="flex">
+                <div className="flex flex-col sm:flex-row">
                   <input
                     type="text"
                     value={shareUrl}
                     readOnly
-                    className="flex-1 p-3 border border-gray-300 rounded-l-lg bg-gray-50 text-gray-700 truncate"
+                    className="flex-1 p-3 border border-gray-300 rounded-t-lg sm:rounded-l-lg sm:rounded-t-none bg-gray-50 text-gray-700 truncate"
                   />
                   <button
                     onClick={copyShareLink}
-                    className={`px-4 py-2 rounded-r-lg text-white transition-all duration-200 ${
+                    className={`px-4 py-2 rounded-b-lg sm:rounded-r-lg sm:rounded-b-none text-white transition-all duration-200 ${
                       copied
                         ? "bg-purple-500 hover:bg-purple-900 "
                         : "bg-purple-400 hover:bg-purple-500"
@@ -794,11 +819,11 @@ export default function ChecklistDashboard() {
           </div>
         </div>
       )}
-      {/* Comments Modal */}
-      {/* Comments Modal */}
+      
+      {/* Comments Modal - Responsive */}
       {showCommentsModal && (
         <div className="fixed inset-0 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-xl shadow-xl max-w-md w-full max-h-[80vh] overflow-y-auto">
+          <div className="bg-white rounded-xl shadow-xl max-w-md w-full max-h-[80vh] overflow-y-auto mx-4">
             <div className="p-6">
               <div className="flex justify-between items-center mb-4">
                 <h3 className="text-xl font-bold text-gray-900">
@@ -828,13 +853,13 @@ export default function ChecklistDashboard() {
                       className="border-b border-gray-100 pb-4 last:border-0"
                     >
                       <div className="flex items-center gap-2 mb-2">
-                        <div className="w-8 h-8 rounded-full bg-purple-100 flex items-center justify-center">
+                        <div className="w-8 h-8 rounded-full bg-purple-100 flex items-center justify-center flex-shrink-0">
                           <User size={16} className="text-purple-600" />
                         </div>
-                        <span className="font-medium text-gray-800">
+                        <span className="font-medium text-gray-800 truncate">
                           {comment.user?.name} {comment.user?.lastName}
                         </span>
-                        <div className="flex ml-auto">
+                        <div className="flex ml-auto flex-shrink-0">
                           {[...Array(5)].map((_, i) => (
                             <Star
                               key={i}
@@ -849,7 +874,7 @@ export default function ChecklistDashboard() {
                         </div>
                       </div>
                       {comment.comment && (
-                        <p className="text-gray-600 pl-10">{comment.comment}</p>
+                        <p className="text-gray-600 pl-10 break-words">{comment.comment}</p>
                       )}
                       <p className="text-xs text-gray-400 mt-1 pl-10">
                         {new Date(comment.created_at).toLocaleDateString()}
@@ -862,6 +887,34 @@ export default function ChecklistDashboard() {
           </div>
         </div>
       )}
+      
+      {/* Add responsive CSS */}
+      <style jsx>{`
+        @media (max-width: 640px) {
+          .container {
+            padding-left: 1rem;
+            padding-right: 1rem;
+          }
+          
+          .grid {
+            gap: 0.75rem;
+          }
+        }
+        
+        .line-clamp-2 {
+          display: -webkit-box;
+          -webkit-line-clamp: 2;
+          -webkit-box-orient: vertical;
+          overflow: hidden;
+        }
+        
+        .line-clamp-3 {
+          display: -webkit-box;
+          -webkit-line-clamp: 3;
+          -webkit-box-orient: vertical;
+          overflow: hidden;
+        }
+      `}</style>
     </div>
   );
 }
