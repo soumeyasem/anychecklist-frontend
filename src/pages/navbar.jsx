@@ -40,13 +40,13 @@ const Navbar = () => {
       fetchCategories();
     }
   }, [showCategoriesMenu]);
-  
+
   useEffect(() => {
     const handlePathChange = () => {
       setIsAdminView(window.location.pathname.startsWith("/admin"));
     };
-    window.addEventListener('popstate', handlePathChange);
-    return () => window.removeEventListener('popstate', handlePathChange);
+    window.addEventListener("popstate", handlePathChange);
+    return () => window.removeEventListener("popstate", handlePathChange);
   }, []);
 
   const fetchCategories = async () => {
@@ -193,7 +193,7 @@ const Navbar = () => {
                         anyone who loves order.
                       </p>
                       <p>
-                        <strong>Team:</strong> Just me, Soumeya 👩‍💻
+                        <strong>Team:</strong> Just me, Soumeya
                       </p>
                     </div>
                   </div>
@@ -343,7 +343,10 @@ const Navbar = () => {
 
           {/* Mobile icon */}
           <div className="md:hidden">
-            <button onClick={toggleMobileMenu} className="text-gray-600 hover:text-purple-400">
+            <button
+              onClick={toggleMobileMenu}
+              className="text-gray-600 hover:text-purple-400"
+            >
               {mobileMenuOpen ? <X size={24} /> : <Menu size={24} />}
             </button>
           </div>
@@ -367,7 +370,7 @@ const Navbar = () => {
                       {isAdminView ? "Go to main website" : "Go to Admin Panel"}
                     </Link>
                   )}
-                  
+
                   <Link
                     to="/Home"
                     className="block px-4 py-2 text-gray-700 hover:bg-gray-100 rounded-md flex items-center"
@@ -452,11 +455,11 @@ const Navbar = () => {
                           <strong>Name:</strong> AnyChecklist
                         </p>
                         <p>
-                          <strong>What it is:</strong> A simple tool to create and
-                          manage your checklists.
+                          <strong>What it is:</strong> A simple tool to create
+                          and manage your checklists.
                         </p>
                         <p>
-                          <strong>Team:</strong> Just me, Soumeya 👩‍💻
+                          <strong>Team:</strong> Just me, Soumeya
                         </p>
                       </div>
                     </div>

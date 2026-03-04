@@ -1,3 +1,12 @@
 @import "tailwindcss";
 
 
+.login-page input[type="password"]::-ms-reveal,
+.login-page input[type="password"]::-ms-clear {
+  display: none;
+}
+
+.login-page input[type="password"]::-webkit-credentials-auto-fill-button,
+.login-page input[type="password"]::-webkit-clear-button {
+  display: none;
+}

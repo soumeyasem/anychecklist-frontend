@@ -80,7 +80,7 @@ const Login = () => {
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-gradient-to-br from-purple-50 to-gray-100">
+    <div className="login-page min-h-screen flex flex-col bg-gradient-to-br from-purple-50 to-gray-100">
       <div className="flex-1 flex flex-col items-center justify-center px-4 py-10 sm:px-6 lg:px-8">
         <div className="w-full max-w-md bg-white p-8 rounded-2xl shadow-xl border border-gray-100">
           <div className="text-center mb-8 relative">

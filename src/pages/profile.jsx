@@ -297,13 +297,11 @@ const Profile = () => {
             {isEditing && (
               <>
                 <div className="pt-4 border-t border-gray-200">
-                  <h3 className="text-lg font-medium text-gray-900 mb-4">Changer le mot de passe</h3>
-                  <p className="text-sm text-gray-600 mb-4">Laissez vide si vous ne voulez pas changer votre mot de passe</p>
-                  
+                  <h3 className="text-lg font-medium text-gray-900 mb-4">Changer le mot de passe</h3>                  
                   <div className="mb-4">
-                    <label htmlFor="currentPassword" className="block text-sm font-medium text-gray-700">
+                    {/* <label htmlFor="currentPassword" className="block text-sm font-medium text-gray-700">
                       Mot de passe actuel
-                    </label>
+                    </label> */}
                     <div className="relative mt-1">
                       <input
                         type={showCurrentPassword ? "text" : "password"}
@@ -329,9 +327,9 @@ const Profile = () => {
                   </div>
 
                   <div className="mb-4">
-                    <label htmlFor="newPassword" className="block text-sm font-medium text-gray-700">
+                    {/* <label htmlFor="newPassword" className="block text-sm font-medium text-gray-700">
                       Nouveau mot de passe
-                    </label>
+                    </label> */}
                     <div className="relative mt-1">
                       <input
                         type={showNewPassword ? "text" : "password"}
@@ -358,9 +356,9 @@ const Profile = () => {
                   </div>
 
                   <div className="mb-4">
-                    <label htmlFor="confirmPassword" className="block text-sm font-medium text-gray-700">
+                    {/* <label htmlFor="confirmPassword" className="block text-sm font-medium text-gray-700">
                       Confirmer le nouveau mot de passe
-                    </label>
+                    </label> */}
                     <div className="relative mt-1">
                       <input
                         type={showConfirmPassword ? "text" : "password"}

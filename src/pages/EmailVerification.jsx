@@ -16,7 +16,7 @@ const signature = searchParams.get('signature');
   const [verifying, setVerifying] = useState(true);
   const [error, setError] = useState(null);
   const [success, setSuccess] = useState(false);
-  const BASE_URL = 'http://172.20.10.9:8000';
+  const BASE_URL = "https://anychecklist.xo.je";
   
   console.log("Params from URL:", id, hash);
   

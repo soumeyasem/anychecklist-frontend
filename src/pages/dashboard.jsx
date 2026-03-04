@@ -508,7 +508,7 @@ export default function ChecklistDashboard() {
                   categories.find((c) => c.id === selectedCategory)?.name ||
                   "Category"
                 }`
-              : "Public Checklists"}
+              : ""}
           </h1>
           <button
             onClick={handleNewChecklist}

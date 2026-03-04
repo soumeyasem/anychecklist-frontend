@@ -45,7 +45,7 @@ export default function ChecklistDetail() {
   const isModerator =
     isAuthenticated && (user?.role === "admin" || user?.role === "moderator");
   // API base URL - adjust this to match your backend
-  const API_BASE_URL = "http://172.20.10.9:8000/api/v1";
+  const API_BASE_URL = "https://anychecklist.xo.je/api/v1";
 
   // Function to handle authentication actions
   const handleAuthAction = (action) => {

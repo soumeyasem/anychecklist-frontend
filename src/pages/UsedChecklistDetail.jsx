@@ -15,7 +15,7 @@ import Navbar from "./navbar";
 import api from "../axios";
 
 export default function UsedChecklistDetail() {
-  const { isAuthenticated, user } = useAuth();
+  const { isAuthenticated, user, token } = useAuth();
   const { id } = useParams();
   const navigate = useNavigate();
 
@@ -128,6 +128,19 @@ export default function UsedChecklistDetail() {
   const handleReport = () => {
     setShowReportModal(true);
   };
+  
+  const fetchCreatorDetails = async (userId) => {
+  try {
+    setLoadingCreator(true);
+    const response = await api.get(`/users/${userId}`);
+    setCreator(response.data.user);
+  } catch (error) {
+    console.error("Error fetching creator details:", error);
+  } finally {
+    setLoadingCreator(false);
+  }
+};
+
 
   // Handle report submission
   const handleSubmitReport = async () => {
